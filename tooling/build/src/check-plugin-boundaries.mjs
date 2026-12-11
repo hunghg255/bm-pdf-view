@@ -8,12 +8,21 @@ import { parseAst } from 'rolldown/parseAst';
 
 const PLUGIN_ROOT = /^@bm-pdf-view\/plugin-[^/]+$/;
 const PLUGIN_PACKAGE = /^(@bm-pdf-view\/plugin-[^/]+)(?:\/(.+))?$/;
-/** The source tree, with its `plugin/` and `framework/` groups. */
+/** The source tree. */
 const TREES = ['packages'];
 
-/** A group's directory in each tree: `plugin` or `framework`. */
+/**
+ * Each group's directories: the plugins (`packages/plugins/*`) and the framework packages
+ * (`packages/web`, `packages/react`) that sit on top of them.
+ */
+const GROUPS = {
+  plugin: ['packages/plugins'],
+  framework: ['packages/web', 'packages/react'],
+};
+
+/** A group's directories, absolute: `plugin` or `framework`. */
 function groupRoots(repoRoot, group) {
-  return TREES.map((tree) => path.join(repoRoot, tree, group));
+  return GROUPS[group].map((dir) => path.join(repoRoot, dir));
 }
 const SOURCE_EXTENSIONS = ['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs'];
 const IMPLEMENTATION_MODULE = /(?:^|\/)(?:[^/]+\.plugin|controller|connect)$/;

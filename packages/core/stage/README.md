@@ -1,4 +1,3 @@
-<!-- Generated from docs/content/headless/viewing/stage.mdx by docs/content/scripts/readmes.mjs. Edit there, then run `pnpm readme:sync`. -->
 
 # @bm-pdf-view/core-stage
 

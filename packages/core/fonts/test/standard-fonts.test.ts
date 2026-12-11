@@ -24,8 +24,11 @@ import {
 } from '../src';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-// The PDFium source: at the repo root in this fork.
-const FONT_DATA = resolve(HERE, '../../../../pdfium/core/fxge/fontdata');
+// The PDFium source: native/pdfium in this fork.
+const PDFIUM = resolve(HERE, '../../../../native/pdfium');
+const FONT_DATA = resolve(PDFIUM, 'core/fxge/fontdata');
+// FreeType's sources are a gclient dependency of PDFium, absent from a plain clone.
+const PS_TABLES = resolve(PDFIUM, 'third_party/freetype/src/src/psnames/pstables.h');
 
 /** Just enough of an OpenType reader: the tables, a cmap lookup, the advances. */
 function readOpenType(bytes: Uint8Array) {
@@ -88,7 +91,7 @@ function readOpenType(bytes: Uint8Array) {
 }
 
 describe('the standard faces', () => {
-  it.skipIf(!existsSync(FONT_DATA))('are what the fork font data gives', () => {
+  it.skipIf(!existsSync(FONT_DATA) || !existsSync(PS_TABLES))('are what the fork font data gives', () => {
     // Throws (exit 1) when a generated file differs from what the data gives now.
     execFileSync(process.execPath, [
       resolve(HERE, '../scripts/generate-standard-fonts.mjs'),

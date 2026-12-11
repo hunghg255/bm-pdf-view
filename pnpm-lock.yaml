@@ -70,7 +70,7 @@ importers:
     dependencies:
       '@bm-pdf-view/react':
         specifier: workspace:*
-        version: link:../../packages/framework/react
+        version: link:../../packages/react
       bm-pdf-view:
         specifier: workspace:*
         version: link:../../packages/bm-pdf-view
@@ -131,6 +131,12 @@ importers:
         specifier: 'catalog:'
         version: 8.4.2(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)
 
+  packages/assets/fallback-fonts: {}
+
+  packages/assets/signature-fonts: {}
+
+  packages/assets/stamps: {}
+
   packages/bm-pdf-view:
     dependencies:
       '@bm-pdf-view/core':
@@ -174,76 +180,76 @@ importers:
         version: link:../engine/core
       '@bm-pdf-view/plugin-actions':
         specifier: workspace:*
-        version: link:../plugin/actions
+        version: link:../plugins/actions
       '@bm-pdf-view/plugin-annotation':
         specifier: workspace:*
-        version: link:../plugin/annotation
+        version: link:../plugins/annotation
       '@bm-pdf-view/plugin-attachment':
         specifier: workspace:*
-        version: link:../plugin/attachment
+        version: link:../plugins/attachment
       '@bm-pdf-view/plugin-commands':
         specifier: workspace:*
-        version: link:../plugin/commands
+        version: link:../plugins/commands
       '@bm-pdf-view/plugin-fonts':
         specifier: workspace:*
-        version: link:../plugin/fonts
+        version: link:../plugins/fonts
       '@bm-pdf-view/plugin-form':
         specifier: workspace:*
-        version: link:../plugin/form
+        version: link:../plugins/form
       '@bm-pdf-view/plugin-history':
         specifier: workspace:*
-        version: link:../plugin/history
+        version: link:../plugins/history
       '@bm-pdf-view/plugin-i18n':
         specifier: workspace:*
-        version: link:../plugin/i18n
+        version: link:../plugins/i18n
       '@bm-pdf-view/plugin-interaction':
         specifier: workspace:*
-        version: link:../plugin/interaction
+        version: link:../plugins/interaction
       '@bm-pdf-view/plugin-link':
         specifier: workspace:*
-        version: link:../plugin/link
+        version: link:../plugins/link
       '@bm-pdf-view/plugin-measurement':
         specifier: workspace:*
-        version: link:../plugin/measurement
+        version: link:../plugins/measurement
       '@bm-pdf-view/plugin-metadata':
         specifier: workspace:*
-        version: link:../plugin/metadata
+        version: link:../plugins/metadata
       '@bm-pdf-view/plugin-outline':
         specifier: workspace:*
-        version: link:../plugin/outline
+        version: link:../plugins/outline
       '@bm-pdf-view/plugin-page-edit':
         specifier: workspace:*
-        version: link:../plugin/page-edit
+        version: link:../plugins/page-edit
       '@bm-pdf-view/plugin-redaction':
         specifier: workspace:*
-        version: link:../plugin/redaction
+        version: link:../plugins/redaction
       '@bm-pdf-view/plugin-render':
         specifier: workspace:*
-        version: link:../plugin/render
+        version: link:../plugins/render
       '@bm-pdf-view/plugin-search':
         specifier: workspace:*
-        version: link:../plugin/search
+        version: link:../plugins/search
       '@bm-pdf-view/plugin-selection':
         specifier: workspace:*
-        version: link:../plugin/selection
+        version: link:../plugins/selection
       '@bm-pdf-view/plugin-shell':
         specifier: workspace:*
-        version: link:../plugin/shell
+        version: link:../plugins/shell
       '@bm-pdf-view/plugin-signature':
         specifier: workspace:*
-        version: link:../plugin/signature
+        version: link:../plugins/signature
       '@bm-pdf-view/plugin-stage':
         specifier: workspace:*
-        version: link:../plugin/stage
+        version: link:../plugins/stage
       '@bm-pdf-view/plugin-stamp':
         specifier: workspace:*
-        version: link:../plugin/stamp
+        version: link:../plugins/stamp
       '@bm-pdf-view/plugin-view-manager':
         specifier: workspace:*
-        version: link:../plugin/view-manager
+        version: link:../plugins/view-manager
       '@bm-pdf-view/web':
         specifier: workspace:*
-        version: link:../framework/web
+        version: link:../web
     devDependencies:
       '@bm-pdf-view/tooling-build':
         specifier: workspace:*
@@ -468,12 +474,6 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.12)(happy-dom@20.14.6)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0))
 
-  packages/default-fallback-fonts: {}
-
-  packages/default-signature-fonts: {}
-
-  packages/default-stamps: {}
-
   packages/engine/core:
     dependencies:
       zod:
@@ -503,7 +503,7 @@ importers:
         version: link:../../core/fonts
       '@bm-pdf-view/default-fallback-fonts':
         specifier: workspace:*
-        version: link:../../default-fallback-fonts
+        version: link:../../assets/fallback-fonts
       '@bm-pdf-view/engine-core':
         specifier: workspace:*
         version: link:../core
@@ -585,152 +585,7 @@ importers:
         specifier: 'catalog:'
         version: 7.0.2
 
-  packages/framework/react:
-    dependencies:
-      '@bm-pdf-view/core':
-        specifier: workspace:*
-        version: link:../../core/main
-      '@bm-pdf-view/core-annotation':
-        specifier: workspace:*
-        version: link:../../core/annotation
-      '@bm-pdf-view/core-geometry':
-        specifier: workspace:*
-        version: link:../../core/geometry
-      '@bm-pdf-view/core-signature':
-        specifier: workspace:*
-        version: link:../../core/signature
-      '@bm-pdf-view/core-stage':
-        specifier: workspace:*
-        version: link:../../core/stage
-      '@bm-pdf-view/core-ui':
-        specifier: workspace:*
-        version: link:../../core/ui
-      '@bm-pdf-view/plugin-actions':
-        specifier: workspace:*
-        version: link:../../plugin/actions
-      '@bm-pdf-view/plugin-annotation':
-        specifier: workspace:*
-        version: link:../../plugin/annotation
-      '@bm-pdf-view/plugin-attachment':
-        specifier: workspace:*
-        version: link:../../plugin/attachment
-      '@bm-pdf-view/plugin-commands':
-        specifier: workspace:*
-        version: link:../../plugin/commands
-      '@bm-pdf-view/plugin-fonts':
-        specifier: workspace:*
-        version: link:../../plugin/fonts
-      '@bm-pdf-view/plugin-form':
-        specifier: workspace:*
-        version: link:../../plugin/form
-      '@bm-pdf-view/plugin-history':
-        specifier: workspace:*
-        version: link:../../plugin/history
-      '@bm-pdf-view/plugin-i18n':
-        specifier: workspace:*
-        version: link:../../plugin/i18n
-      '@bm-pdf-view/plugin-interaction':
-        specifier: workspace:*
-        version: link:../../plugin/interaction
-      '@bm-pdf-view/plugin-link':
-        specifier: workspace:*
-        version: link:../../plugin/link
-      '@bm-pdf-view/plugin-measurement':
-        specifier: workspace:*
-        version: link:../../plugin/measurement
-      '@bm-pdf-view/plugin-metadata':
-        specifier: workspace:*
-        version: link:../../plugin/metadata
-      '@bm-pdf-view/plugin-outline':
-        specifier: workspace:*
-        version: link:../../plugin/outline
-      '@bm-pdf-view/plugin-page-edit':
-        specifier: workspace:*
-        version: link:../../plugin/page-edit
-      '@bm-pdf-view/plugin-redaction':
-        specifier: workspace:*
-        version: link:../../plugin/redaction
-      '@bm-pdf-view/plugin-render':
-        specifier: workspace:*
-        version: link:../../plugin/render
-      '@bm-pdf-view/plugin-search':
-        specifier: workspace:*
-        version: link:../../plugin/search
-      '@bm-pdf-view/plugin-selection':
-        specifier: workspace:*
-        version: link:../../plugin/selection
-      '@bm-pdf-view/plugin-shell':
-        specifier: workspace:*
-        version: link:../../plugin/shell
-      '@bm-pdf-view/plugin-signature':
-        specifier: workspace:*
-        version: link:../../plugin/signature
-      '@bm-pdf-view/plugin-stage':
-        specifier: workspace:*
-        version: link:../../plugin/stage
-      '@bm-pdf-view/plugin-stamp':
-        specifier: workspace:*
-        version: link:../../plugin/stamp
-      '@bm-pdf-view/plugin-view-manager':
-        specifier: workspace:*
-        version: link:../../plugin/view-manager
-      '@bm-pdf-view/web':
-        specifier: workspace:*
-        version: link:../web
-    devDependencies:
-      '@bm-pdf-view/engine':
-        specifier: workspace:*
-        version: link:../../engine/main
-      '@bm-pdf-view/tooling-build':
-        specifier: workspace:*
-        version: link:../../../tooling/build
-      '@testing-library/dom':
-        specifier: ^10.4.1
-        version: 10.4.2
-      '@testing-library/react':
-        specifier: ^16.3.2
-        version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@types/react':
-        specifier: 'catalog:'
-        version: 19.3.3
-      '@types/react-dom':
-        specifier: 'catalog:'
-        version: 19.3.0(@types/react@19.3.3)
-      happy-dom:
-        specifier: 'catalog:'
-        version: 20.14.6
-      react:
-        specifier: 'catalog:'
-        version: 19.3.1
-      react-dom:
-        specifier: 'catalog:'
-        version: 19.3.1(react@19.3.1)
-      typescript:
-        specifier: 'catalog:'
-        version: 7.0.2
-      vite:
-        specifier: 'catalog:'
-        version: 8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)
-      vitest:
-        specifier: 'catalog:'
-        version: 5.1.2(@types/node@26.6.12)(happy-dom@20.14.6)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0))
-
-  packages/framework/web:
-    devDependencies:
-      '@bm-pdf-view/tooling-build':
-        specifier: workspace:*
-        version: link:../../../tooling/build
-      happy-dom:
-        specifier: 'catalog:'
-        version: 20.14.6
-      typescript:
-        specifier: 'catalog:'
-        version: 7.0.2
-      vitest:
-        specifier: 'catalog:'
-        version: 5.1.2(@types/node@26.6.12)(happy-dom@20.14.6)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0))
-
-  packages/plugin/actions:
+  packages/plugins/actions:
     dependencies:
       '@bm-pdf-view/core':
         specifier: workspace:*
@@ -758,7 +613,7 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.12)(happy-dom@20.14.6)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0))
 
-  packages/plugin/annotation:
+  packages/plugins/annotation:
     dependencies:
       '@bm-pdf-view/core':
         specifier: workspace:*
@@ -804,7 +659,7 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.12)(happy-dom@20.14.6)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0))
 
-  packages/plugin/attachment:
+  packages/plugins/attachment:
     dependencies:
       '@bm-pdf-view/core':
         specifier: workspace:*
@@ -838,7 +693,7 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.12)(happy-dom@20.14.6)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0))
 
-  packages/plugin/commands:
+  packages/plugins/commands:
     dependencies:
       '@bm-pdf-view/core':
         specifier: workspace:*
@@ -878,7 +733,7 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.12)(happy-dom@20.14.6)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0))
 
-  packages/plugin/fonts:
+  packages/plugins/fonts:
     dependencies:
       '@bm-pdf-view/core':
         specifier: workspace:*
@@ -903,7 +758,7 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.12)(happy-dom@20.14.6)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0))
 
-  packages/plugin/form:
+  packages/plugins/form:
     dependencies:
       '@bm-pdf-view/core':
         specifier: workspace:*
@@ -967,7 +822,7 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.12)(happy-dom@20.14.6)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0))
 
-  packages/plugin/history:
+  packages/plugins/history:
     dependencies:
       '@bm-pdf-view/core':
         specifier: workspace:*
@@ -995,7 +850,7 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.12)(happy-dom@20.14.6)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0))
 
-  packages/plugin/i18n:
+  packages/plugins/i18n:
     dependencies:
       '@bm-pdf-view/core':
         specifier: workspace:*
@@ -1011,7 +866,7 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.12)(happy-dom@20.14.6)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0))
 
-  packages/plugin/interaction:
+  packages/plugins/interaction:
     dependencies:
       '@bm-pdf-view/core':
         specifier: workspace:*
@@ -1030,7 +885,7 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.12)(happy-dom@20.14.6)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0))
 
-  packages/plugin/link:
+  packages/plugins/link:
     dependencies:
       '@bm-pdf-view/core':
         specifier: workspace:*
@@ -1067,7 +922,7 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.12)(happy-dom@20.14.6)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0))
 
-  packages/plugin/measurement:
+  packages/plugins/measurement:
     dependencies:
       '@bm-pdf-view/core':
         specifier: workspace:*
@@ -1095,7 +950,7 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.12)(happy-dom@20.14.6)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0))
 
-  packages/plugin/metadata:
+  packages/plugins/metadata:
     dependencies:
       '@bm-pdf-view/core':
         specifier: workspace:*
@@ -1111,7 +966,7 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.12)(happy-dom@20.14.6)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0))
 
-  packages/plugin/outline:
+  packages/plugins/outline:
     dependencies:
       '@bm-pdf-view/core':
         specifier: workspace:*
@@ -1151,7 +1006,7 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.12)(happy-dom@20.14.6)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0))
 
-  packages/plugin/page-edit:
+  packages/plugins/page-edit:
     dependencies:
       '@bm-pdf-view/core':
         specifier: workspace:*
@@ -1176,7 +1031,7 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.12)(happy-dom@20.14.6)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0))
 
-  packages/plugin/redaction:
+  packages/plugins/redaction:
     dependencies:
       '@bm-pdf-view/core':
         specifier: workspace:*
@@ -1207,7 +1062,7 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.12)(happy-dom@20.14.6)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0))
 
-  packages/plugin/render:
+  packages/plugins/render:
     dependencies:
       '@bm-pdf-view/core':
         specifier: workspace:*
@@ -1229,7 +1084,7 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.12)(happy-dom@20.14.6)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0))
 
-  packages/plugin/search:
+  packages/plugins/search:
     dependencies:
       '@bm-pdf-view/core':
         specifier: workspace:*
@@ -1254,7 +1109,7 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.12)(happy-dom@20.14.6)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0))
 
-  packages/plugin/selection:
+  packages/plugins/selection:
     dependencies:
       '@bm-pdf-view/core':
         specifier: workspace:*
@@ -1279,7 +1134,7 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.12)(happy-dom@20.14.6)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0))
 
-  packages/plugin/shell:
+  packages/plugins/shell:
     dependencies:
       '@bm-pdf-view/core':
         specifier: workspace:*
@@ -1295,7 +1150,7 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.12)(happy-dom@20.14.6)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0))
 
-  packages/plugin/signature:
+  packages/plugins/signature:
     dependencies:
       '@bm-pdf-view/core':
         specifier: workspace:*
@@ -1341,7 +1196,7 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.12)(happy-dom@20.14.6)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0))
 
-  packages/plugin/stage:
+  packages/plugins/stage:
     dependencies:
       '@bm-pdf-view/core':
         specifier: workspace:*
@@ -1372,7 +1227,7 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.12)(happy-dom@20.14.6)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0))
 
-  packages/plugin/stamp:
+  packages/plugins/stamp:
     dependencies:
       '@bm-pdf-view/core':
         specifier: workspace:*
@@ -1398,7 +1253,7 @@ importers:
     devDependencies:
       '@bm-pdf-view/default-stamps':
         specifier: workspace:*
-        version: link:../../default-stamps
+        version: link:../../assets/stamps
       '@bm-pdf-view/engine':
         specifier: workspace:*
         version: link:../../engine/main
@@ -1412,7 +1267,7 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.12)(happy-dom@20.14.6)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0))
 
-  packages/plugin/view-manager:
+  packages/plugins/view-manager:
     dependencies:
       '@bm-pdf-view/core':
         specifier: workspace:*
@@ -1428,6 +1283,136 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.12)(happy-dom@20.14.6)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0))
 
+  packages/react:
+    dependencies:
+      '@bm-pdf-view/core':
+        specifier: workspace:*
+        version: link:../core/main
+      '@bm-pdf-view/core-annotation':
+        specifier: workspace:*
+        version: link:../core/annotation
+      '@bm-pdf-view/core-geometry':
+        specifier: workspace:*
+        version: link:../core/geometry
+      '@bm-pdf-view/core-signature':
+        specifier: workspace:*
+        version: link:../core/signature
+      '@bm-pdf-view/core-stage':
+        specifier: workspace:*
+        version: link:../core/stage
+      '@bm-pdf-view/core-ui':
+        specifier: workspace:*
+        version: link:../core/ui
+      '@bm-pdf-view/plugin-actions':
+        specifier: workspace:*
+        version: link:../plugins/actions
+      '@bm-pdf-view/plugin-annotation':
+        specifier: workspace:*
+        version: link:../plugins/annotation
+      '@bm-pdf-view/plugin-attachment':
+        specifier: workspace:*
+        version: link:../plugins/attachment
+      '@bm-pdf-view/plugin-commands':
+        specifier: workspace:*
+        version: link:../plugins/commands
+      '@bm-pdf-view/plugin-fonts':
+        specifier: workspace:*
+        version: link:../plugins/fonts
+      '@bm-pdf-view/plugin-form':
+        specifier: workspace:*
+        version: link:../plugins/form
+      '@bm-pdf-view/plugin-history':
+        specifier: workspace:*
+        version: link:../plugins/history
+      '@bm-pdf-view/plugin-i18n':
+        specifier: workspace:*
+        version: link:../plugins/i18n
+      '@bm-pdf-view/plugin-interaction':
+        specifier: workspace:*
+        version: link:../plugins/interaction
+      '@bm-pdf-view/plugin-link':
+        specifier: workspace:*
+        version: link:../plugins/link
+      '@bm-pdf-view/plugin-measurement':
+        specifier: workspace:*
+        version: link:../plugins/measurement
+      '@bm-pdf-view/plugin-metadata':
+        specifier: workspace:*
+        version: link:../plugins/metadata
+      '@bm-pdf-view/plugin-outline':
+        specifier: workspace:*
+        version: link:../plugins/outline
+      '@bm-pdf-view/plugin-page-edit':
+        specifier: workspace:*
+        version: link:../plugins/page-edit
+      '@bm-pdf-view/plugin-redaction':
+        specifier: workspace:*
+        version: link:../plugins/redaction
+      '@bm-pdf-view/plugin-render':
+        specifier: workspace:*
+        version: link:../plugins/render
+      '@bm-pdf-view/plugin-search':
+        specifier: workspace:*
+        version: link:../plugins/search
+      '@bm-pdf-view/plugin-selection':
+        specifier: workspace:*
+        version: link:../plugins/selection
+      '@bm-pdf-view/plugin-shell':
+        specifier: workspace:*
+        version: link:../plugins/shell
+      '@bm-pdf-view/plugin-signature':
+        specifier: workspace:*
+        version: link:../plugins/signature
+      '@bm-pdf-view/plugin-stage':
+        specifier: workspace:*
+        version: link:../plugins/stage
+      '@bm-pdf-view/plugin-stamp':
+        specifier: workspace:*
+        version: link:../plugins/stamp
+      '@bm-pdf-view/plugin-view-manager':
+        specifier: workspace:*
+        version: link:../plugins/view-manager
+      '@bm-pdf-view/web':
+        specifier: workspace:*
+        version: link:../web
+    devDependencies:
+      '@bm-pdf-view/engine':
+        specifier: workspace:*
+        version: link:../engine/main
+      '@bm-pdf-view/tooling-build':
+        specifier: workspace:*
+        version: link:../../tooling/build
+      '@testing-library/dom':
+        specifier: ^10.4.1
+        version: 10.4.2
+      '@testing-library/react':
+        specifier: ^16.3.2
+        version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.3.3
+      '@types/react-dom':
+        specifier: 'catalog:'
+        version: 19.3.0(@types/react@19.3.3)
+      happy-dom:
+        specifier: 'catalog:'
+        version: 20.14.6
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+      react-dom:
+        specifier: 'catalog:'
+        version: 19.3.1(react@19.3.1)
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite:
+        specifier: 'catalog:'
+        version: 8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@26.6.12)(happy-dom@20.14.6)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0))
+
   packages/viewer/chrome:
     dependencies:
       '@bm-pdf-view/core-fonts':
@@ -1438,16 +1423,16 @@ importers:
         version: link:../../core/ui
       '@bm-pdf-view/default-signature-fonts':
         specifier: workspace:*
-        version: link:../../default-signature-fonts
+        version: link:../../assets/signature-fonts
       '@bm-pdf-view/default-stamps':
         specifier: workspace:*
-        version: link:../../default-stamps
+        version: link:../../assets/stamps
       '@bm-pdf-view/react':
         specifier: workspace:*
-        version: link:../../framework/react
+        version: link:../../react
       '@bm-pdf-view/web':
         specifier: workspace:*
-        version: link:../../framework/web
+        version: link:../../web
     devDependencies:
       '@bm-pdf-view/tooling-build':
         specifier: workspace:*
@@ -1487,10 +1472,10 @@ importers:
         version: link:../../core/ui
       '@bm-pdf-view/default-signature-fonts':
         specifier: workspace:*
-        version: link:../../default-signature-fonts
+        version: link:../../assets/signature-fonts
       '@bm-pdf-view/default-stamps':
         specifier: workspace:*
-        version: link:../../default-stamps
+        version: link:../../assets/stamps
       '@bm-pdf-view/engine':
         specifier: workspace:*
         version: link:../../engine/main
@@ -1499,76 +1484,76 @@ importers:
         version: link:../../engine/core
       '@bm-pdf-view/plugin-actions':
         specifier: workspace:*
-        version: link:../../plugin/actions
+        version: link:../../plugins/actions
       '@bm-pdf-view/plugin-annotation':
         specifier: workspace:*
-        version: link:../../plugin/annotation
+        version: link:../../plugins/annotation
       '@bm-pdf-view/plugin-attachment':
         specifier: workspace:*
-        version: link:../../plugin/attachment
+        version: link:../../plugins/attachment
       '@bm-pdf-view/plugin-commands':
         specifier: workspace:*
-        version: link:../../plugin/commands
+        version: link:../../plugins/commands
       '@bm-pdf-view/plugin-fonts':
         specifier: workspace:*
-        version: link:../../plugin/fonts
+        version: link:../../plugins/fonts
       '@bm-pdf-view/plugin-form':
         specifier: workspace:*
-        version: link:../../plugin/form
+        version: link:../../plugins/form
       '@bm-pdf-view/plugin-history':
         specifier: workspace:*
-        version: link:../../plugin/history
+        version: link:../../plugins/history
       '@bm-pdf-view/plugin-i18n':
         specifier: workspace:*
-        version: link:../../plugin/i18n
+        version: link:../../plugins/i18n
       '@bm-pdf-view/plugin-interaction':
         specifier: workspace:*
-        version: link:../../plugin/interaction
+        version: link:../../plugins/interaction
       '@bm-pdf-view/plugin-link':
         specifier: workspace:*
-        version: link:../../plugin/link
+        version: link:../../plugins/link
       '@bm-pdf-view/plugin-measurement':
         specifier: workspace:*
-        version: link:../../plugin/measurement
+        version: link:../../plugins/measurement
       '@bm-pdf-view/plugin-metadata':
         specifier: workspace:*
-        version: link:../../plugin/metadata
+        version: link:../../plugins/metadata
       '@bm-pdf-view/plugin-outline':
         specifier: workspace:*
-        version: link:../../plugin/outline
+        version: link:../../plugins/outline
       '@bm-pdf-view/plugin-page-edit':
         specifier: workspace:*
-        version: link:../../plugin/page-edit
+        version: link:../../plugins/page-edit
       '@bm-pdf-view/plugin-redaction':
         specifier: workspace:*
-        version: link:../../plugin/redaction
+        version: link:../../plugins/redaction
       '@bm-pdf-view/plugin-render':
         specifier: workspace:*
-        version: link:../../plugin/render
+        version: link:../../plugins/render
       '@bm-pdf-view/plugin-search':
         specifier: workspace:*
-        version: link:../../plugin/search
+        version: link:../../plugins/search
       '@bm-pdf-view/plugin-selection':
         specifier: workspace:*
-        version: link:../../plugin/selection
+        version: link:../../plugins/selection
       '@bm-pdf-view/plugin-shell':
         specifier: workspace:*
-        version: link:../../plugin/shell
+        version: link:../../plugins/shell
       '@bm-pdf-view/plugin-signature':
         specifier: workspace:*
-        version: link:../../plugin/signature
+        version: link:../../plugins/signature
       '@bm-pdf-view/plugin-stage':
         specifier: workspace:*
-        version: link:../../plugin/stage
+        version: link:../../plugins/stage
       '@bm-pdf-view/plugin-stamp':
         specifier: workspace:*
-        version: link:../../plugin/stamp
+        version: link:../../plugins/stamp
       '@bm-pdf-view/viewer-chrome':
         specifier: workspace:*
         version: link:../chrome
       '@bm-pdf-view/web':
         specifier: workspace:*
-        version: link:../../framework/web
+        version: link:../../web
       preact:
         specifier: ^10.25.0
         version: 10.29.8
@@ -1608,7 +1593,7 @@ importers:
     dependencies:
       '@bm-pdf-view/react':
         specifier: workspace:*
-        version: link:../../framework/react
+        version: link:../../react
       '@bm-pdf-view/viewer':
         specifier: workspace:*
         version: link:../main
@@ -1646,6 +1631,21 @@ importers:
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@22.20.8)(happy-dom@20.14.6)(vite@8.4.2(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0))
+
+  packages/web:
+    devDependencies:
+      '@bm-pdf-view/tooling-build':
+        specifier: workspace:*
+        version: link:../../tooling/build
+      happy-dom:
+        specifier: 'catalog:'
+        version: 20.14.6
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@26.6.12)(happy-dom@20.14.6)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0))
 
   tooling/build:
     dependencies:

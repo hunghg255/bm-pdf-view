@@ -42,13 +42,17 @@
     "@bm-pdf-view/tooling-build": "workspace:*"
   },
   "license": "Apache-2.0",
-  "sideEffects": false,
-  "epdf": {
-    "devExports": "development"
+  "homepage": "https://hunghg255.github.io/bm-pdf-view/",
+  "bugs": {
+    "url": "https://github.com/hunghg255/bm-pdf-view/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/BM-Hospital/bm-render.git",
-    "directory": "bm-pdf-view/packages/core/text"
+    "url": "git+https://github.com/hunghg255/bm-pdf-view.git",
+    "directory": "packages/core/text"
+  },
+  "sideEffects": false,
+  "epdf": {
+    "devExports": "development"
   }
 }

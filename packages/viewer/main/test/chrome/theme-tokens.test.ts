@@ -9,14 +9,14 @@ import { fileURLToPath } from 'node:url';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { EPDF_VARIABLES } from '../../../../framework/web/src/theme';
+import { EPDF_VARIABLES } from '../../../../web/src/theme';
 import { THEME_TOKENS, themeTokenCss, type ThemeToken } from '../../../chrome/src/ui/theme';
 
 const read = (relative: string) =>
   readFileSync(fileURLToPath(new URL(relative, import.meta.url)), 'utf8');
 
 const stylesheet = read('../../../chrome/src/styles.css');
-const themingPage = read('../../../../../docs/content/viewer/customize/theming.mdx');
+const themingPage = read('../fixtures/upstream-docs/customize/theming.mdx');
 
 /** The declarations of the first rule whose selector is `selector`. */
 const ruleOf = (selector: string): string => {

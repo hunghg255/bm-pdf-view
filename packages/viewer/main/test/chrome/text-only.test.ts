@@ -13,7 +13,7 @@ import { describe, expect, it } from 'vitest';
 const packages = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
 
 /** The sources the viewer's interface is built from. */
-const SOURCES = ['viewer/chrome/src', 'framework/react/src', 'framework/web/src'];
+const SOURCES = ['viewer/chrome/src', 'react/src', 'web/src'];
 
 /** The DOM's ways of turning a string into elements. */
 const HTML_SINKS =

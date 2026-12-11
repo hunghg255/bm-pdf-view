@@ -19,7 +19,9 @@ await Promise.all(
     const url = `https://raw.githubusercontent.com/${manifest.upstreamRepo}/${manifest.commit}/${file.upstream}`;
     const res = await fetch(url);
     if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
-    const buf = Buffer.from(await res.arrayBuffer());
+    let buf = Buffer.from(await res.arrayBuffer());
+    // A text fixture can be adapted to the fork: `rewrite` is a list of [from, to] replacements.
+    for (const [from, to] of file.rewrite ?? []) buf = Buffer.from(buf.toString('utf8').replaceAll(from, to));
     if (sha(buf) !== file.sha256) throw new Error(`${file.path}: checksum mismatch`);
     mkdirSync(dirname(target), { recursive: true });
     writeFileSync(target, buf);

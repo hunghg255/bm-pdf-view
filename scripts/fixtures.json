@@ -3,32 +3,32 @@
  "commit": "b1fa1db69bf0f5314b20e79a33c5383258f54ade",
  "files": [
   {
-   "path": "docs/content/headless/ui/theming.mdx",
+   "path": "packages/web/test/fixtures/upstream-docs/theming.mdx",
    "upstream": "docs/content/headless/ui/theming.mdx",
    "sha256": "b3380e1200036cba356036f3d26991352221e24fd787f74475445f979730efa4"
   },
   {
-   "path": "docs/content/viewer/customize/commands.mdx",
+   "path": "packages/viewer/main/test/fixtures/upstream-docs/customize/commands.mdx",
    "upstream": "docs/content/viewer/customize/commands.mdx",
    "sha256": "71ee836601c348b99a794c2649f1d17821bed9d0f286d5f5a38cd9c0378377b4"
   },
   {
-   "path": "docs/content/viewer/customize/theming.mdx",
+   "path": "packages/viewer/main/test/fixtures/upstream-docs/customize/theming.mdx",
    "upstream": "docs/content/viewer/customize/theming.mdx",
    "sha256": "42882375f2fa64db3b04f383ae359e340d0f54a048537e5c749ca76a93aaa9ad"
   },
   {
-   "path": "docs/content/viewer/customize/translations.mdx",
+   "path": "packages/viewer/main/test/fixtures/upstream-docs/customize/translations.mdx",
    "upstream": "docs/content/viewer/customize/translations.mdx",
    "sha256": "cc075fec262a5937e09b9be682f38abc22d116a9206089d58803ab50b9322efb"
   },
   {
-   "path": "docs/content/viewer/features/index.mdx",
+   "path": "packages/viewer/main/test/fixtures/upstream-docs/features/index.mdx",
    "upstream": "docs/content/viewer/features/index.mdx",
    "sha256": "247c2309bc16038dae3df4d5fb0e9813d20d83e091d6108796b209ba34b35ff6"
   },
   {
-   "path": "docs/content/viewer/features/turning-off.mdx",
+   "path": "packages/viewer/main/test/fixtures/upstream-docs/features/turning-off.mdx",
    "upstream": "docs/content/viewer/features/turning-off.mdx",
    "sha256": "327abc6df805382bff229f8db0cc337be735ea52d2ca3eafd76b7d3d0eb25b90"
   },
@@ -65,7 +65,13 @@
   {
    "path": "packages/core/annotation/test/annotation-core.test.ts",
    "upstream": "packages/core/annotation/test/annotation-core.test.ts",
-   "sha256": "2b250c6b2ea8d78118b2a3896dae3041e27bc65d70c304fb1a61732339fba308"
+   "sha256": "2b250c6b2ea8d78118b2a3896dae3041e27bc65d70c304fb1a61732339fba308",
+   "rewrite": [
+    [
+     "@embedpdf/",
+     "@bm-pdf-view/"
+    ]
+   ]
   },
   {
    "path": "packages/engine/main/test/fixtures/Roboto-Regular.ttf",
@@ -408,7 +414,7 @@
    "sha256": "268dc5f234b7cd0e7bca4dc6a416bdfc5975f958aaf9f7412f58588f55ff3d2f"
   },
   {
-   "path": "packages/plugin/form/test/fixtures/i-140.pdf",
+   "path": "packages/plugins/form/test/fixtures/i-140.pdf",
    "upstream": "packages/plugin/form/test/fixtures/i-140.pdf",
    "sha256": "d01f5e4f25d7057585f889c32b17ec32ffad8058a126dbe552afcccab4bbd1a9"
   },

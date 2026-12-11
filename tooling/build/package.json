@@ -20,5 +20,14 @@
     "tsdown": "catalog:",
     "typescript": "catalog:"
   },
-  "license": "Apache-2.0"
+  "license": "Apache-2.0",
+  "homepage": "https://hunghg255.github.io/bm-pdf-view/",
+  "bugs": {
+    "url": "https://github.com/hunghg255/bm-pdf-view/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hunghg255/bm-pdf-view.git",
+    "directory": "tooling/build"
+  }
 }

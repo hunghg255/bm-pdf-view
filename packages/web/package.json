@@ -1,0 +1,47 @@
+{
+  "name": "@bm-pdf-view/web",
+  "version": "0.1.0",
+  "private": false,
+  "description": "The browser code EmbedPDF's framework packages share: gestures, cursors, the clipboard, file dialogs and printing.",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public",
+    "main": "./dist/index.js",
+    "module": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": "./dist/index.js",
+      "./package.json": "./package.json"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "epdf-build",
+    "clean": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\"",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "devDependencies": {
+    "happy-dom": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:",
+    "@bm-pdf-view/tooling-build": "workspace:*"
+  },
+  "license": "Apache-2.0",
+  "homepage": "https://hunghg255.github.io/bm-pdf-view/",
+  "bugs": {
+    "url": "https://github.com/hunghg255/bm-pdf-view/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hunghg255/bm-pdf-view.git",
+    "directory": "packages/web"
+  }
+}

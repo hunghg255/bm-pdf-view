@@ -1,4 +1,3 @@
-<!-- Generated from docs/content/viewer/quick-start.mdx and docs/content/viewer/features/index.mdx by docs/content/scripts/readmes.mjs. Edit there, then run `pnpm readme:sync`. -->
 
 # @bm-pdf-view/viewer-react
 

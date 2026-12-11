@@ -18,14 +18,14 @@ function fixture(files) {
 
 function pluginFiles(name, extra = {}) {
   return {
-    [`packages/plugin/${name}/package.json`]: JSON.stringify({
+    [`packages/plugins/${name}/package.json`]: JSON.stringify({
       name: `@bm-pdf-view/plugin-${name}`,
       exports: { '.': './src/index.ts', './contract': './src/contract.ts' },
     }),
-    [`packages/plugin/${name}/src/index.ts`]: `export { ${name}Plugin } from './${name}.plugin';\nexport * from './contract';\n`,
-    [`packages/plugin/${name}/src/${name}.plugin.ts`]: `export const ${name}Plugin = () => {};\n`,
-    [`packages/plugin/${name}/src/contract.ts`]: `export { ${name}Token } from './types';\n`,
-    [`packages/plugin/${name}/src/types.ts`]: `export const ${name}Token = Symbol('${name}');\n`,
+    [`packages/plugins/${name}/src/index.ts`]: `export { ${name}Plugin } from './${name}.plugin';\nexport * from './contract';\n`,
+    [`packages/plugins/${name}/src/${name}.plugin.ts`]: `export const ${name}Plugin = () => {};\n`,
+    [`packages/plugins/${name}/src/contract.ts`]: `export { ${name}Token } from './types';\n`,
+    [`packages/plugins/${name}/src/types.ts`]: `export const ${name}Token = Symbol('${name}');\n`,
     ...extra,
   };
 }
@@ -34,15 +34,15 @@ test('accepts contract imports and explicit framework feature implementation ent
   const root = fixture({
     ...pluginFiles('alpha'),
     ...pluginFiles('beta', {
-      'packages/plugin/beta/src/beta.plugin.ts':
+      'packages/plugins/beta/src/beta.plugin.ts':
         `import { alphaToken } from '@bm-pdf-view/plugin-alpha/contract';\n` +
         `export const betaPlugin = () => alphaToken;\n`,
     }),
-    'packages/framework/react/src/alpha.tsx':
+    'packages/react/src/alpha.tsx':
       `export * from '@bm-pdf-view/plugin-alpha';\n` +
       `import { alphaToken } from '@bm-pdf-view/plugin-alpha';\n` +
       `export const token = alphaToken;\n`,
-    'packages/framework/react/src/beta-control.tsx':
+    'packages/react/src/beta-control.tsx':
       `import { alphaToken } from '@bm-pdf-view/plugin-alpha/contract';\n` +
       `export const token = alphaToken;\n`,
     'examples/viewer.ts':
@@ -57,11 +57,11 @@ test('rejects bare sibling roots in plugin and framework source', (t) => {
   const root = fixture({
     ...pluginFiles('alpha'),
     ...pluginFiles('beta', {
-      'packages/plugin/beta/src/beta.plugin.ts':
+      'packages/plugins/beta/src/beta.plugin.ts':
         `import type { Alpha } from '@bm-pdf-view/plugin-alpha';\n` +
         `export const betaPlugin = (): Alpha | null => null;\n`,
     }),
-    'packages/framework/react/src/menu.tsx':
+    'packages/react/src/menu.tsx':
       `import { alphaToken } from '@bm-pdf-view/plugin-alpha';\n` +
       `export const token = alphaToken;\n`,
   });
@@ -76,11 +76,11 @@ test('rejects sibling internal entries while allowing an owning framework featur
   const root = fixture({
     ...pluginFiles('alpha'),
     ...pluginFiles('beta', {
-      'packages/plugin/beta/src/beta.plugin.ts':
+      'packages/plugins/beta/src/beta.plugin.ts':
         `import { alphaToken } from '@bm-pdf-view/plugin-alpha/internal';\n` +
         `export const betaPlugin = () => alphaToken;\n`,
     }),
-    'packages/framework/react/src/alpha.tsx':
+    'packages/react/src/alpha.tsx':
       `export * from '@bm-pdf-view/plugin-alpha';\n` +
       `import { alphaToken } from '@bm-pdf-view/plugin-alpha/internal';\n` +
       `export const token = alphaToken;\n`,
@@ -107,7 +107,7 @@ test('requires consumer implementation roots to be explicit plugin-factory opt-i
 test('rejects a second capability token declared by a contract entry', (t) => {
   const root = fixture({
     ...pluginFiles('alpha', {
-      'packages/plugin/alpha/src/contract.ts':
+      'packages/plugins/alpha/src/contract.ts':
         `import { createCapabilityToken } from '@bm-pdf-view/core';\n` +
         `export const alphaToken = createCapabilityToken('alpha');\n`,
     }),
@@ -121,8 +121,8 @@ test('rejects a second capability token declared by a contract entry', (t) => {
 test('rejects implementation modules reachable from a contract entry', (t) => {
   const root = fixture({
     ...pluginFiles('alpha', {
-      'packages/plugin/alpha/src/contract.ts': `export { createAlphaController } from './controller';\n`,
-      'packages/plugin/alpha/src/controller.ts': `export const createAlphaController = () => {};\n`,
+      'packages/plugins/alpha/src/contract.ts': `export { createAlphaController } from './controller';\n`,
+      'packages/plugins/alpha/src/controller.ts': `export const createAlphaController = () => {};\n`,
     }),
   });
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -142,15 +142,15 @@ test('rejects implementation modules reachable from a commands entry', (t) => {
   });
   const clean = fixture({
     ...pluginFiles('alpha', {
-      'packages/plugin/alpha/package.json': manifest,
-      'packages/plugin/alpha/src/commands.ts': `import { alphaToken } from './contract';\nexport const alphaCommands = [alphaToken];\n`,
+      'packages/plugins/alpha/package.json': manifest,
+      'packages/plugins/alpha/src/commands.ts': `import { alphaToken } from './contract';\nexport const alphaCommands = [alphaToken];\n`,
     }),
   });
   const reaching = fixture({
     ...pluginFiles('alpha', {
-      'packages/plugin/alpha/package.json': manifest,
-      'packages/plugin/alpha/src/commands.ts': `import { createAlphaController } from './controller';\nexport const alphaCommands = [createAlphaController];\n`,
-      'packages/plugin/alpha/src/controller.ts': `export const createAlphaController = () => {};\n`,
+      'packages/plugins/alpha/package.json': manifest,
+      'packages/plugins/alpha/src/commands.ts': `import { createAlphaController } from './controller';\nexport const alphaCommands = [createAlphaController];\n`,
+      'packages/plugins/alpha/src/controller.ts': `export const createAlphaController = () => {};\n`,
     }),
   });
   t.after(() => {
@@ -167,7 +167,7 @@ test('reports the position of an offending import', (t) => {
   const root = fixture({
     ...pluginFiles('alpha'),
     ...pluginFiles('beta', {
-      'packages/plugin/beta/src/beta.plugin.ts':
+      'packages/plugins/beta/src/beta.plugin.ts':
         `// header\n` + `export const x = 1;\n  import { alphaToken } from '@bm-pdf-view/plugin-alpha';\n`,
     }),
   });

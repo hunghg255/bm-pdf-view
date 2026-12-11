@@ -10,12 +10,12 @@ import { createTestContext } from '../../../../core/main/src/testing';
 import {
   ANNOTATION_DEFAULTS,
   type AnnotationSettings,
-} from '../../../../plugin/annotation/src/contract';
-import { createAnnotationController } from '../../../../plugin/annotation/src/controller';
+} from '../../../../plugins/annotation/src/contract';
+import { createAnnotationController } from '../../../../plugins/annotation/src/controller';
 import {
   initialAnnotationModel,
   type AnnotationModel,
-} from '../../../../plugin/annotation/src/model';
+} from '../../../../plugins/annotation/src/model';
 
 export async function annotationShell(doc: DocumentHandle, pages: readonly PageLayout[]) {
   const ctx = createTestContext<AnnotationModel, AnnotationSettings>({

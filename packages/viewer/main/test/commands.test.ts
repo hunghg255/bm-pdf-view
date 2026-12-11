@@ -24,7 +24,7 @@ import {
 } from './helpers/viewer-host';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const COMMANDS_PAGE = resolve(here, '../../../../docs/content/viewer/customize/commands.mdx');
+const COMMANDS_PAGE = resolve(here, './fixtures/upstream-docs/customize/commands.mdx');
 
 /** The command ids the page's "Every built-in command" table lists. */
 function documentedCommandIds(): string[] {

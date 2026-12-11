@@ -2,7 +2,7 @@
 
 The pure annotation core: gestures, geometry, hit-testing and the scene, as
 plain functions. No DOM, no engine, no framework, no clock. The annotation
-plugin ([`@bm-pdf-view/plugin-annotation`](../../plugin/annotation/README.md))
+plugin ([`@bm-pdf-view/plugin-annotation`](../../plugins/annotation/README.md))
 runs it against the engine.
 
 ## The contract

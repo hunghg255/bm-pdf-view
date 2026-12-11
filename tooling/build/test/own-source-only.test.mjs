@@ -5,7 +5,7 @@ import test from 'node:test';
 import { foreignModules, ownSourceOnly } from '../src/own-source-only.mjs';
 
 const repo = path.join(path.sep, 'repo');
-const react = path.join(repo, 'packages/framework/react');
+const react = path.join(repo, 'packages/react');
 const nodeModules = (file) => path.join(repo, 'node_modules/.pnpm/x@1/node_modules', file);
 
 test("keeps the package's own files and virtual modules", () => {
@@ -23,7 +23,7 @@ test('flags another workspace package and an unlisted node_modules package', () 
   const engine = path.join(repo, 'packages/engine/core/dist/AnnotationList-czskwLU3.d.ts');
   const zod = nodeModules('zod/index.d.cts');
   // A sibling package whose folder name starts like this one's is another package.
-  const lookalike = path.join(repo, 'packages/framework/react-native/src/index.ts');
+  const lookalike = path.join(repo, 'packages/react-native/src/index.ts');
   // So is a dependency installed under the package's own node_modules.
   const installed = path.join(react, 'node_modules/zod/index.d.cts');
   const ids = [engine, zod, lookalike, installed];
@@ -53,7 +53,7 @@ test('the plugin fails the build and names each copied file', () => {
   };
   assert.throws(
     () => plugin.generateBundle.call(context, {}, output),
-    /@bm-pdf-view\/react copies another package's files into dist:\n {2}dist\/copy-x\.d\.ts <- \.\.\/\.\.\/engine\/core\/dist\/AnnotationList-czskwLU3\.d\.ts\n/,
+    /@bm-pdf-view\/react copies another package's files into dist:\n {2}dist\/copy-x\.d\.ts <- \.\.\/engine\/core\/dist\/AnnotationList-czskwLU3\.d\.ts\n/,
   );
   assert.doesNotThrow(() => plugin.generateBundle.call(context, {}, { 'form.d.ts': output['form.d.ts'] }));
 });

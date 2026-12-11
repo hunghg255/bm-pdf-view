@@ -1,4 +1,3 @@
-<!-- Generated from docs/content/engine/quick-start.mdx and docs/content/engine/index.mdx by docs/content/scripts/readmes.mjs. Edit there, then run `pnpm readme:sync`. -->
 
 # @bm-pdf-view/engine
 

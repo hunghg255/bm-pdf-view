@@ -4,6 +4,15 @@
   "private": false,
   "description": "The EmbedPDF engine's PDF runtime as WebAssembly (prebuilt PDFium + Emscripten glue), for browsers and Node.",
   "license": "Apache-2.0",
+  "homepage": "https://hunghg255.github.io/bm-pdf-view/",
+  "bugs": {
+    "url": "https://github.com/hunghg255/bm-pdf-view/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hunghg255/bm-pdf-view.git",
+    "directory": "packages/engine/runtime/npm/wasm32"
+  },
   "type": "module",
   "main": "./lib/embedpdf.node.cjs",
   "module": "./lib/embedpdf.browser.js",
@@ -41,11 +50,6 @@
     "LICENSE",
     "NOTICE.md"
   ],
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/BM-Hospital/bm-render.git",
-    "directory": "bm-pdf-view/packages/engine/runtime/npm/wasm32"
-  },
   "publishConfig": {
     "access": "public"
   }

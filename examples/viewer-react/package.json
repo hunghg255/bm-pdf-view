@@ -22,5 +22,14 @@
     "@vitejs/plugin-react": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:"
+  },
+  "homepage": "https://hunghg255.github.io/bm-pdf-view/",
+  "bugs": {
+    "url": "https://github.com/hunghg255/bm-pdf-view/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hunghg255/bm-pdf-view.git",
+    "directory": "examples/viewer-react"
   }
 }

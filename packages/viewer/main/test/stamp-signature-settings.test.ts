@@ -51,11 +51,11 @@ const CONFIGS = {
 } as const;
 
 /** A stamp library, the standard stamps' English file, which the `own` page loads as its own. */
-const OWN_LIBRARY = readFileSync(resolve(dist, '../../../default-stamps/en/stamps.pdf'));
+const OWN_LIBRARY = readFileSync(resolve(dist, '../../../assets/stamps/en/stamps.pdf'));
 
 /** A stamp file made in Acrobat: a title and named pages, no library id. */
 const ACROBAT_LIBRARY = readFileSync(
-  resolve(dist, '../../../plugin/stamp/test/fixtures/EmbedPDF_Dynamic_Approval_Stamp.pdf'),
+  resolve(dist, '../../../plugins/stamp/test/fixtures/EmbedPDF_Dynamic_Approval_Stamp.pdf'),
 );
 
 /** A one-page PDF with an empty signature field, `sig`. */

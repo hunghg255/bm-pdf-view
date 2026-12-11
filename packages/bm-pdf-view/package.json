@@ -100,6 +100,15 @@
     "typescript": "catalog:"
   },
   "license": "Apache-2.0",
+  "homepage": "https://hunghg255.github.io/bm-pdf-view/",
+  "bugs": {
+    "url": "https://github.com/hunghg255/bm-pdf-view/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hunghg255/bm-pdf-view.git",
+    "directory": "packages/bm-pdf-view"
+  },
   "keywords": [
     "pdf",
     "pdf-viewer",
@@ -107,11 +116,6 @@
     "wasm",
     "headless"
   ],
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/BM-Hospital/bm-render.git",
-    "directory": "bm-pdf-view/packages/bm-pdf-view"
-  },
   "publishConfig": {
     "access": "public",
     "exports": {

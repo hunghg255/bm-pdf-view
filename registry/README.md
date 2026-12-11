@@ -151,7 +151,7 @@ pnpm registry:serve                                          # serves registry/p
 ```
 
 `registry/scripts/build-registry.mjs` reads the React sources where they live
-(`packages/framework/react/src`, `packages/viewer/chrome/src`, `packages/viewer/main/src`,
+(`packages/react/src`, `packages/viewer/chrome/src`, `packages/viewer/main/src`,
 `packages/viewer/react/src`) and the registry's own components (`registry/ui`), and writes copies into
 `registry/build/` with:
 

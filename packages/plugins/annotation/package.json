@@ -1,0 +1,67 @@
+{
+  "name": "@bm-pdf-view/plugin-annotation",
+  "version": "0.1.0",
+  "private": false,
+  "description": "Annotation feature plugin: the pure annotation-core wired to the engine repository (optimistic create/patch/delete) + the interaction hub (ambient edit + draw tools). Behaviors (forms) plug in here.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./authoring": "./src/authoring.ts",
+    "./commands": "./src/commands.ts",
+    "./contract": "./src/contract.ts",
+    "./contract/host": "./src/host-contract.ts",
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public",
+    "main": "./dist/index.js",
+    "module": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": "./dist/index.js",
+      "./authoring": "./dist/authoring.js",
+      "./commands": "./dist/commands.js",
+      "./contract": "./dist/contract.js",
+      "./contract/host": "./dist/contract/host.js",
+      "./package.json": "./package.json"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "epdf-build",
+    "clean": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\"",
+    "typecheck": "tsc -p test/tools/plain-js/tsconfig.json && tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@bm-pdf-view/core": "workspace:*",
+    "@bm-pdf-view/core-annotation": "workspace:*",
+    "@bm-pdf-view/core-fonts": "workspace:*",
+    "@bm-pdf-view/core-geometry": "workspace:*",
+    "@bm-pdf-view/plugin-interaction": "workspace:*",
+    "@bm-pdf-view/plugin-selection": "workspace:*",
+    "@bm-pdf-view/plugin-render": "workspace:*",
+    "@bm-pdf-view/engine-core": "workspace:*",
+    "@bm-pdf-view/plugin-actions": "workspace:*",
+    "@bm-pdf-view/core-acrojs": "workspace:*",
+    "@bm-pdf-view/plugin-fonts": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "catalog:",
+    "vitest": "catalog:",
+    "@bm-pdf-view/tooling-build": "workspace:*"
+  },
+  "license": "Apache-2.0",
+  "homepage": "https://hunghg255.github.io/bm-pdf-view/",
+  "bugs": {
+    "url": "https://github.com/hunghg255/bm-pdf-view/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hunghg255/bm-pdf-view.git",
+    "directory": "packages/plugins/annotation"
+  },
+  "sideEffects": false
+}

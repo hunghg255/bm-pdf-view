@@ -1,7 +1,7 @@
 {
   "$schema": "https://ui.shadcn.com/schema/registry.json",
   "name": "bm-pdf-view",
-  "homepage": "https://github.com/BM-Hospital/bm-render/tree/main/bm-pdf-view/registry",
+  "homepage": "https://hunghg255.github.io/bm-pdf-view/",
   "items": [
     {
       "name": "pdf-actions",
@@ -15,7 +15,7 @@
         "@bm-pdf-view/web@^0.1.0"
       ],
       "registryDependencies": [
-        "http://localhost:4545/r/pdf-provider.json"
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-provider.json"
       ],
       "files": [
         {
@@ -55,9 +55,9 @@
         "@bm-pdf-view/web@^0.1.0"
       ],
       "registryDependencies": [
-        "http://localhost:4545/r/pdf-anchored.json",
-        "http://localhost:4545/r/pdf-layer-utils.json",
-        "http://localhost:4545/r/pdf-provider.json"
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-anchored.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-layer-utils.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-provider.json"
       ],
       "files": [
         {
@@ -86,9 +86,9 @@
         "lucide-react"
       ],
       "registryDependencies": [
-        "http://localhost:4545/r/pdf-annotation.json",
-        "http://localhost:4545/r/pdf-interaction.json",
-        "http://localhost:4545/r/pdf-toolbar.json"
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-annotation.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-interaction.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-toolbar.json"
       ],
       "files": [
         {
@@ -108,7 +108,7 @@
         "@bm-pdf-view/plugin-attachment@^0.1.0"
       ],
       "registryDependencies": [
-        "http://localhost:4545/r/pdf-provider.json"
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-provider.json"
       ],
       "files": [
         {
@@ -130,7 +130,7 @@
         "@bm-pdf-view/web@^0.1.0"
       ],
       "registryDependencies": [
-        "http://localhost:4545/r/pdf-provider.json"
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-provider.json"
       ],
       "files": [
         {
@@ -146,9 +146,9 @@
       "title": "PDF document",
       "description": "<PdfDocument src plugins>: opens one PDF (URL, bytes or File) and renders its children once it is ready. The root of a viewer you compose.",
       "registryDependencies": [
-        "http://localhost:4545/r/pdf-engine.json",
-        "http://localhost:4545/r/pdf-provider.json",
-        "http://localhost:4545/r/pdf-utils.json"
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-engine.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-provider.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-utils.json"
       ],
       "files": [
         {
@@ -172,8 +172,8 @@
         "lucide-react"
       ],
       "registryDependencies": [
-        "http://localhost:4545/r/pdf-toolbar.json",
-        "http://localhost:4545/r/use-pdf-document-actions.json"
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-toolbar.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/use-pdf-document-actions.json"
       ],
       "files": [
         {
@@ -209,8 +209,8 @@
         "@bm-pdf-view/plugin-fonts@^0.1.0"
       ],
       "registryDependencies": [
-        "http://localhost:4545/r/pdf-layer-utils.json",
-        "http://localhost:4545/r/pdf-provider.json"
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-layer-utils.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-provider.json"
       ],
       "files": [
         {
@@ -237,8 +237,8 @@
         "@bm-pdf-view/web@^0.1.0"
       ],
       "registryDependencies": [
-        "http://localhost:4545/r/pdf-layer-utils.json",
-        "http://localhost:4545/r/pdf-provider.json"
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-layer-utils.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-provider.json"
       ],
       "files": [
         {
@@ -267,8 +267,8 @@
         "lucide-react"
       ],
       "registryDependencies": [
-        "http://localhost:4545/r/pdf-toolbar.json",
-        "http://localhost:4545/r/use-fullscreen.json"
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-toolbar.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/use-fullscreen.json"
       ],
       "files": [
         {
@@ -288,7 +288,7 @@
         "@bm-pdf-view/plugin-history@^0.1.0"
       ],
       "registryDependencies": [
-        "http://localhost:4545/r/pdf-provider.json"
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-provider.json"
       ],
       "files": [
         {
@@ -308,7 +308,7 @@
         "@bm-pdf-view/plugin-i18n@^0.1.0"
       ],
       "registryDependencies": [
-        "http://localhost:4545/r/pdf-provider.json"
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-provider.json"
       ],
       "files": [
         {
@@ -329,7 +329,7 @@
         "@bm-pdf-view/web@^0.1.0"
       ],
       "registryDependencies": [
-        "http://localhost:4545/r/pdf-provider.json"
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-provider.json"
       ],
       "files": [
         {
@@ -389,8 +389,8 @@
         "@bm-pdf-view/web@^0.1.0"
       ],
       "registryDependencies": [
-        "http://localhost:4545/r/pdf-provider.json",
-        "http://localhost:4545/r/pdf-stage-scope.json"
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-provider.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-stage-scope.json"
       ],
       "files": [
         {
@@ -410,7 +410,7 @@
         "@bm-pdf-view/plugin-measurement@^0.1.0"
       ],
       "registryDependencies": [
-        "http://localhost:4545/r/pdf-provider.json"
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-provider.json"
       ],
       "files": [
         {
@@ -430,7 +430,7 @@
         "@bm-pdf-view/plugin-metadata@^0.1.0"
       ],
       "registryDependencies": [
-        "http://localhost:4545/r/pdf-provider.json"
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-provider.json"
       ],
       "files": [
         {
@@ -450,7 +450,7 @@
         "@bm-pdf-view/plugin-outline@^0.1.0"
       ],
       "registryDependencies": [
-        "http://localhost:4545/r/pdf-provider.json"
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-provider.json"
       ],
       "files": [
         {
@@ -469,8 +469,8 @@
         "lucide-react"
       ],
       "registryDependencies": [
-        "http://localhost:4545/r/pdf-utils.json",
-        "http://localhost:4545/r/use-pdf-outline.json"
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-utils.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/use-pdf-outline.json"
       ],
       "files": [
         {
@@ -489,7 +489,7 @@
         "@bm-pdf-view/plugin-page-edit@^0.1.0"
       ],
       "registryDependencies": [
-        "http://localhost:4545/r/pdf-provider.json"
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-provider.json"
       ],
       "files": [
         {
@@ -508,9 +508,9 @@
         "lucide-react"
       ],
       "registryDependencies": [
-        "http://localhost:4545/r/pdf-toolbar.json",
-        "http://localhost:4545/r/pdf-utils.json",
-        "http://localhost:4545/r/use-pdf-page-navigation.json"
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-toolbar.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-utils.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/use-pdf-page-navigation.json"
       ],
       "files": [
         {
@@ -532,9 +532,9 @@
         "@bm-pdf-view/web@^0.1.0"
       ],
       "registryDependencies": [
-        "http://localhost:4545/r/pdf-anchored.json",
-        "http://localhost:4545/r/pdf-interaction.json",
-        "http://localhost:4545/r/pdf-provider.json"
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-anchored.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-interaction.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-provider.json"
       ],
       "files": [
         {
@@ -550,11 +550,11 @@
       "title": "PDF pages",
       "description": "<PdfPages>: the virtualized, scrolling, zoomable pages with their pictures (render + tile layer), a scrollbar and a slot for more page layers.",
       "registryDependencies": [
-        "http://localhost:4545/r/pdf-provider.json",
-        "http://localhost:4545/r/pdf-render.json",
-        "http://localhost:4545/r/pdf-stage.json",
-        "http://localhost:4545/r/pdf-theme.json",
-        "http://localhost:4545/r/pdf-utils.json"
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-provider.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-render.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-stage.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-theme.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-utils.json"
       ],
       "files": [
         {
@@ -573,8 +573,8 @@
         "lucide-react"
       ],
       "registryDependencies": [
-        "http://localhost:4545/r/pdf-toolbar.json",
-        "http://localhost:4545/r/use-pdf-document-actions.json"
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-toolbar.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/use-pdf-document-actions.json"
       ],
       "files": [
         {
@@ -634,33 +634,33 @@
       "title": "PDF react",
       "description": "Every headless component and hook at once (the index of @bm-pdf-view/react).",
       "registryDependencies": [
-        "http://localhost:4545/r/pdf-actions.json",
-        "http://localhost:4545/r/pdf-anchored.json",
-        "http://localhost:4545/r/pdf-annotation.json",
-        "http://localhost:4545/r/pdf-attachment.json",
-        "http://localhost:4545/r/pdf-commands.json",
-        "http://localhost:4545/r/pdf-fonts.json",
-        "http://localhost:4545/r/pdf-form.json",
-        "http://localhost:4545/r/pdf-history.json",
-        "http://localhost:4545/r/pdf-i18n.json",
-        "http://localhost:4545/r/pdf-interaction.json",
-        "http://localhost:4545/r/pdf-link.json",
-        "http://localhost:4545/r/pdf-measurement.json",
-        "http://localhost:4545/r/pdf-metadata.json",
-        "http://localhost:4545/r/pdf-outline.json",
-        "http://localhost:4545/r/pdf-page-edit.json",
-        "http://localhost:4545/r/pdf-page-view.json",
-        "http://localhost:4545/r/pdf-provider.json",
-        "http://localhost:4545/r/pdf-redaction.json",
-        "http://localhost:4545/r/pdf-render.json",
-        "http://localhost:4545/r/pdf-search.json",
-        "http://localhost:4545/r/pdf-selection.json",
-        "http://localhost:4545/r/pdf-shell.json",
-        "http://localhost:4545/r/pdf-signature.json",
-        "http://localhost:4545/r/pdf-stage.json",
-        "http://localhost:4545/r/pdf-stamp.json",
-        "http://localhost:4545/r/pdf-toolbar-strip.json",
-        "http://localhost:4545/r/pdf-view-manager.json"
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-actions.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-anchored.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-annotation.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-attachment.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-commands.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-fonts.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-form.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-history.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-i18n.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-interaction.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-link.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-measurement.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-metadata.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-outline.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-page-edit.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-page-view.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-provider.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-redaction.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-render.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-search.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-selection.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-shell.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-signature.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-stage.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-stamp.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-toolbar-strip.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-view-manager.json"
       ],
       "files": [
         {
@@ -680,7 +680,7 @@
         "@bm-pdf-view/plugin-redaction@^0.1.0"
       ],
       "registryDependencies": [
-        "http://localhost:4545/r/pdf-provider.json"
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-provider.json"
       ],
       "files": [
         {
@@ -701,9 +701,9 @@
         "@bm-pdf-view/web@^0.1.0"
       ],
       "registryDependencies": [
-        "http://localhost:4545/r/pdf-anchored.json",
-        "http://localhost:4545/r/pdf-layer-utils.json",
-        "http://localhost:4545/r/pdf-provider.json"
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-anchored.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-layer-utils.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-provider.json"
       ],
       "files": [
         {
@@ -722,8 +722,8 @@
         "lucide-react"
       ],
       "registryDependencies": [
-        "http://localhost:4545/r/pdf-toolbar.json",
-        "http://localhost:4545/r/use-pdf-rotation.json"
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-toolbar.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/use-pdf-rotation.json"
       ],
       "files": [
         {
@@ -744,7 +744,7 @@
         "@bm-pdf-view/web@^0.1.0"
       ],
       "registryDependencies": [
-        "http://localhost:4545/r/pdf-provider.json"
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-provider.json"
       ],
       "files": [
         {
@@ -763,10 +763,10 @@
         "lucide-react"
       ],
       "registryDependencies": [
-        "http://localhost:4545/r/pdf-search.json",
-        "http://localhost:4545/r/pdf-toolbar.json",
-        "http://localhost:4545/r/pdf-utils.json",
-        "http://localhost:4545/r/use-pdf-search.json"
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-search.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-toolbar.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-utils.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/use-pdf-search.json"
       ],
       "files": [
         {
@@ -788,9 +788,9 @@
         "@bm-pdf-view/web@^0.1.0"
       ],
       "registryDependencies": [
-        "http://localhost:4545/r/pdf-anchored.json",
-        "http://localhost:4545/r/pdf-provider.json",
-        "http://localhost:4545/r/pdf-stage-scope.json"
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-anchored.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-provider.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-stage-scope.json"
       ],
       "files": [
         {
@@ -811,7 +811,7 @@
         "@bm-pdf-view/web@^0.1.0"
       ],
       "registryDependencies": [
-        "http://localhost:4545/r/pdf-provider.json"
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-provider.json"
       ],
       "files": [
         {
@@ -827,7 +827,7 @@
       "title": "PDF sidebar",
       "description": "<PdfSidebar>: a side panel (left or right) with an optional header, for thumbnails, bookmarks or results.",
       "registryDependencies": [
-        "http://localhost:4545/r/pdf-utils.json"
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-utils.json"
       ],
       "files": [
         {
@@ -847,8 +847,8 @@
         "@bm-pdf-view/plugin-signature@^0.1.0"
       ],
       "registryDependencies": [
-        "http://localhost:4545/r/pdf-provider.json",
-        "http://localhost:4545/r/pdf-stamp.json"
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-provider.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-stamp.json"
       ],
       "files": [
         {
@@ -871,10 +871,10 @@
         "@bm-pdf-view/web@^0.1.0"
       ],
       "registryDependencies": [
-        "http://localhost:4545/r/pdf-anchored.json",
-        "http://localhost:4545/r/pdf-layer-utils.json",
-        "http://localhost:4545/r/pdf-provider.json",
-        "http://localhost:4545/r/pdf-stage-scope.json"
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-anchored.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-layer-utils.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-provider.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-stage-scope.json"
       ],
       "files": [
         {
@@ -917,7 +917,7 @@
         "@bm-pdf-view/web@^0.1.0"
       ],
       "registryDependencies": [
-        "http://localhost:4545/r/pdf-provider.json"
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-provider.json"
       ],
       "files": [
         {
@@ -951,10 +951,10 @@
       "title": "PDF thumbnails",
       "description": "<PdfThumbnails> and thumbnailsPlugin(): a second Stage lens as a scrolling column of page thumbnails that follows the main view.",
       "registryDependencies": [
-        "http://localhost:4545/r/pdf-provider.json",
-        "http://localhost:4545/r/pdf-render.json",
-        "http://localhost:4545/r/pdf-stage.json",
-        "http://localhost:4545/r/pdf-utils.json"
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-provider.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-render.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-stage.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-utils.json"
       ],
       "files": [
         {
@@ -978,24 +978,24 @@
         "lucide-react"
       ],
       "registryDependencies": [
-        "http://localhost:4545/r/pdf-document.json",
-        "http://localhost:4545/r/pdf-download.json",
-        "http://localhost:4545/r/pdf-fullscreen.json",
-        "http://localhost:4545/r/pdf-interaction.json",
-        "http://localhost:4545/r/pdf-page-navigation.json",
-        "http://localhost:4545/r/pdf-pages.json",
-        "http://localhost:4545/r/pdf-print.json",
-        "http://localhost:4545/r/pdf-render.json",
-        "http://localhost:4545/r/pdf-rotate.json",
-        "http://localhost:4545/r/pdf-search.json",
-        "http://localhost:4545/r/pdf-search-bar.json",
-        "http://localhost:4545/r/pdf-selection.json",
-        "http://localhost:4545/r/pdf-sidebar.json",
-        "http://localhost:4545/r/pdf-stage.json",
-        "http://localhost:4545/r/pdf-thumbnails.json",
-        "http://localhost:4545/r/pdf-toolbar.json",
-        "http://localhost:4545/r/pdf-utils.json",
-        "http://localhost:4545/r/pdf-zoom-controls.json"
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-document.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-download.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-fullscreen.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-interaction.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-page-navigation.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-pages.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-print.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-render.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-rotate.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-search.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-search-bar.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-selection.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-sidebar.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-stage.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-thumbnails.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-toolbar.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-utils.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-zoom-controls.json"
       ],
       "files": [
         {
@@ -1011,7 +1011,7 @@
       "title": "PDF toolbar primitives",
       "description": "<Toolbar>, <ToolbarGroup>, <ToolbarButton>, <ToolbarSeparator>, <ToolbarSpacer>: styled with the shadcn tokens, className passthrough.",
       "registryDependencies": [
-        "http://localhost:4545/r/pdf-utils.json"
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-utils.json"
       ],
       "files": [
         {
@@ -1032,8 +1032,8 @@
         "@bm-pdf-view/web@^0.1.0"
       ],
       "registryDependencies": [
-        "http://localhost:4545/r/pdf-layer-utils.json",
-        "http://localhost:4545/r/pdf-provider.json"
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-layer-utils.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-provider.json"
       ],
       "files": [
         {
@@ -1070,7 +1070,7 @@
         "@bm-pdf-view/plugin-view-manager@^0.1.0"
       ],
       "registryDependencies": [
-        "http://localhost:4545/r/pdf-provider.json"
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-provider.json"
       ],
       "files": [
         {
@@ -1091,9 +1091,9 @@
         "@bm-pdf-view/engine-core@^0.1.0"
       ],
       "registryDependencies": [
-        "http://localhost:4545/r/pdf-commands.json",
-        "http://localhost:4545/r/pdf-provider.json",
-        "http://localhost:4545/r/pdf-viewer-chrome.json"
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-commands.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-provider.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-viewer-chrome.json"
       ],
       "files": [
         {
@@ -1215,31 +1215,31 @@
         "@tailwindcss/vite@^4"
       ],
       "registryDependencies": [
-        "http://localhost:4545/r/pdf-actions.json",
-        "http://localhost:4545/r/pdf-anchored.json",
-        "http://localhost:4545/r/pdf-annotation.json",
-        "http://localhost:4545/r/pdf-attachment.json",
-        "http://localhost:4545/r/pdf-commands.json",
-        "http://localhost:4545/r/pdf-fonts.json",
-        "http://localhost:4545/r/pdf-form.json",
-        "http://localhost:4545/r/pdf-history.json",
-        "http://localhost:4545/r/pdf-i18n.json",
-        "http://localhost:4545/r/pdf-interaction.json",
-        "http://localhost:4545/r/pdf-link.json",
-        "http://localhost:4545/r/pdf-measurement.json",
-        "http://localhost:4545/r/pdf-metadata.json",
-        "http://localhost:4545/r/pdf-outline.json",
-        "http://localhost:4545/r/pdf-page-edit.json",
-        "http://localhost:4545/r/pdf-provider.json",
-        "http://localhost:4545/r/pdf-redaction.json",
-        "http://localhost:4545/r/pdf-render.json",
-        "http://localhost:4545/r/pdf-search.json",
-        "http://localhost:4545/r/pdf-selection.json",
-        "http://localhost:4545/r/pdf-shell.json",
-        "http://localhost:4545/r/pdf-signature.json",
-        "http://localhost:4545/r/pdf-stage.json",
-        "http://localhost:4545/r/pdf-stamp.json",
-        "http://localhost:4545/r/pdf-toolbar-strip.json"
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-actions.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-anchored.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-annotation.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-attachment.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-commands.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-fonts.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-form.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-history.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-i18n.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-interaction.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-link.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-measurement.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-metadata.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-outline.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-page-edit.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-provider.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-redaction.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-render.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-search.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-selection.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-shell.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-signature.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-stage.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-stamp.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-toolbar-strip.json"
       ],
       "files": [
         {
@@ -1860,14 +1860,14 @@
       "title": "PDF viewer (minimal)",
       "description": "Block: pages + zoom + page navigation, composed from the granular items.",
       "registryDependencies": [
-        "http://localhost:4545/r/pdf-document.json",
-        "http://localhost:4545/r/pdf-page-navigation.json",
-        "http://localhost:4545/r/pdf-pages.json",
-        "http://localhost:4545/r/pdf-render.json",
-        "http://localhost:4545/r/pdf-stage.json",
-        "http://localhost:4545/r/pdf-toolbar.json",
-        "http://localhost:4545/r/pdf-utils.json",
-        "http://localhost:4545/r/pdf-zoom-controls.json"
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-document.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-page-navigation.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-pages.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-render.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-stage.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-toolbar.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-utils.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-zoom-controls.json"
       ],
       "files": [
         {
@@ -1886,9 +1886,9 @@
         "lucide-react"
       ],
       "registryDependencies": [
-        "http://localhost:4545/r/pdf-toolbar.json",
-        "http://localhost:4545/r/pdf-utils.json",
-        "http://localhost:4545/r/use-pdf-zoom.json"
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-toolbar.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-utils.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/use-pdf-zoom.json"
       ],
       "files": [
         {
@@ -1917,7 +1917,7 @@
       "title": "usePdfDocumentActions",
       "description": "download() and print() of the open document, with a busy state.",
       "registryDependencies": [
-        "http://localhost:4545/r/pdf-provider.json"
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-provider.json"
       ],
       "files": [
         {
@@ -1933,7 +1933,7 @@
       "title": "usePdfOutline",
       "description": "Bookmarks as tree rows, toggle and open.",
       "registryDependencies": [
-        "http://localhost:4545/r/pdf-outline.json"
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-outline.json"
       ],
       "files": [
         {
@@ -1949,7 +1949,7 @@
       "title": "usePdfPageNavigation",
       "description": "The current page (from 1), the page count, previous/next/first/last and goTo(page).",
       "registryDependencies": [
-        "http://localhost:4545/r/pdf-stage.json"
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-stage.json"
       ],
       "files": [
         {
@@ -1965,7 +1965,7 @@
       "title": "usePdfRotation",
       "description": "The view rotation and rotateClockwise/rotateCounterClockwise/reset.",
       "registryDependencies": [
-        "http://localhost:4545/r/pdf-stage.json"
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-stage.json"
       ],
       "files": [
         {
@@ -1981,7 +1981,7 @@
       "title": "usePdfSearch",
       "description": "Debounced text search: query, hit count, active hit, next/previous/clear.",
       "registryDependencies": [
-        "http://localhost:4545/r/pdf-search.json"
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-search.json"
       ],
       "files": [
         {
@@ -1997,7 +1997,7 @@
       "title": "usePdfZoom",
       "description": "Zoom level and actions (zoomIn, zoomOut, setZoom, fitWidth, fitPage) of the nearest Stage.",
       "registryDependencies": [
-        "http://localhost:4545/r/pdf-stage.json"
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-stage.json"
       ],
       "files": [
         {

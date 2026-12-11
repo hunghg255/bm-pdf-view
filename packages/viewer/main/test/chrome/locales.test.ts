@@ -19,8 +19,8 @@ import type { Locale, TranslationDictionary } from '@bm-pdf-view/plugin-i18n';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 // EmbedPDF's own strings and the lookup the viewer's translator runs: the i18n plugin's own.
-import { en as embedpdfStrings } from '../../../../plugin/i18n/src/strings/en';
-import { translate } from '../../../../plugin/i18n/src/translate';
+import { en as embedpdfStrings } from '../../../../plugins/i18n/src/strings/en';
+import { translate } from '../../../../plugins/i18n/src/translate';
 import { TOOL_ICONS } from '../../../chrome/src/config/commands';
 import {
   LOCALE_LOADERS,
@@ -222,7 +222,7 @@ describe('the keys the Translations page names', () => {
     const page = readFileSync(
       resolve(
         dirname(fileURLToPath(import.meta.url)),
-        '../../../../../docs/content/viewer/customize/translations.mdx',
+        '../fixtures/upstream-docs/customize/translations.mdx',
       ),
       'utf8',
     );

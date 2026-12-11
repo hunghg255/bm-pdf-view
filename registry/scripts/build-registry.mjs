@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Generates the bm-pdf-view shadcn registry from the React sources that stay where they are
- * (packages/framework/react/src, packages/viewer/{chrome,main,react}/src) plus the styled
+ * (packages/react/src, packages/viewer/{chrome,main,react}/src) plus the styled
  * components written for the registry (registry/ui).
  *
  *   node registry/scripts/build-registry.mjs        → registry/registry.json + registry/build/**
@@ -19,7 +19,7 @@
  *     so an app without @types/node typechecks.
  *
  * Env:
- *   REGISTRY_URL   where `r/` is served, for registryDependencies (default http://localhost:4545/r)
+ *   REGISTRY_URL   where `r/` is served, for registryDependencies (default https://hunghg255.github.io/bm-pdf-view/r; http://localhost:4545/r with registry:serve)
  *   NPM_VERSION    the version range the npm dependencies get (default: ^<package version>)
  */
 import fs from 'node:fs';
@@ -33,7 +33,7 @@ const repo = path.resolve(registryDir, '..');
 const require = createRequire(path.join(repo, 'package.json'));
 const { parseSync } = await import(require.resolve('rolldown/utils'));
 
-const REGISTRY_URL = (process.env.REGISTRY_URL ?? 'http://localhost:4545/r').replace(/\/$/, '');
+const REGISTRY_URL = (process.env.REGISTRY_URL ?? 'https://hunghg255.github.io/bm-pdf-view/r').replace(/\/$/, '');
 const outDir = path.join(registryDir, 'build');
 const uiDir = path.join(registryDir, 'ui');
 
@@ -64,7 +64,7 @@ const npmRange = (name) =>
 const SOURCES = [
   {
     pkg: '@bm-pdf-view/react',
-    src: 'packages/framework/react/src',
+    src: 'packages/react/src',
     target: 'components/bm-pdf-view/react',
     exclude: [],
   },
@@ -498,7 +498,7 @@ const sortedItems = [...items.entries()].sort(([a], [b]) => a.localeCompare(b));
 const registry = {
   $schema: 'https://ui.shadcn.com/schema/registry.json',
   name: 'bm-pdf-view',
-  homepage: 'https://github.com/BM-Hospital/bm-render/tree/main/bm-pdf-view/registry',
+  homepage: 'https://hunghg255.github.io/bm-pdf-view/',
   items: sortedItems.map(([name, item]) => {
     const ui = uiByName.get(name);
     const meta = ui ?? ITEM_META[name] ?? {};

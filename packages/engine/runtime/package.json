@@ -5,6 +5,15 @@
   "description": "Loads the PDF runtime of the EmbedPDF engine: PDFium as WebAssembly, in browsers, workers and Node.",
   "type": "module",
   "license": "Apache-2.0",
+  "homepage": "https://hunghg255.github.io/bm-pdf-view/",
+  "bugs": {
+    "url": "https://github.com/hunghg255/bm-pdf-view/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hunghg255/bm-pdf-view.git",
+    "directory": "packages/engine/runtime"
+  },
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
@@ -16,15 +25,6 @@
       "default": "./dist/build-id.js"
     },
     "./package.json": "./package.json"
-  },
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/BM-Hospital/bm-render.git",
-    "directory": "bm-pdf-view/packages/engine/runtime"
-  },
-  "homepage": "https://github.com/BM-Hospital/bm-render/tree/main/bm-pdf-view",
-  "bugs": {
-    "url": "https://github.com/BM-Hospital/bm-render/issues"
   },
   "keywords": [
     "pdf",

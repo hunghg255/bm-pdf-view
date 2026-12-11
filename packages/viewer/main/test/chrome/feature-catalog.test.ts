@@ -18,7 +18,7 @@ import {
 
 const pages = resolve(
   dirname(fileURLToPath(import.meta.url)),
-  '../../../../../docs/content/viewer/features',
+  '../fixtures/upstream-docs/features',
 );
 
 const read = (file: string): string => readFileSync(resolve(pages, file), 'utf8');

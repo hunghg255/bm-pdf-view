@@ -7,12 +7,12 @@ packages/engine/runtime/npm/wasm32/lib/wasm-inline.js
 **/.env*
 tmp/
 # large test fixtures are fetched by `pnpm fixtures` (see scripts/fetch-fixtures.mjs)
-/docs/content/headless/ui/theming.mdx
-/docs/content/viewer/customize/commands.mdx
-/docs/content/viewer/customize/theming.mdx
-/docs/content/viewer/customize/translations.mdx
-/docs/content/viewer/features/index.mdx
-/docs/content/viewer/features/turning-off.mdx
+/packages/web/test/fixtures/upstream-docs/theming.mdx
+/packages/viewer/main/test/fixtures/upstream-docs/customize/commands.mdx
+/packages/viewer/main/test/fixtures/upstream-docs/customize/theming.mdx
+/packages/viewer/main/test/fixtures/upstream-docs/customize/translations.mdx
+/packages/viewer/main/test/fixtures/upstream-docs/features/index.mdx
+/packages/viewer/main/test/fixtures/upstream-docs/features/turning-off.mdx
 /examples/react/public/DroidSansFallbackFull.ttf
 /examples/react/public/ebook-rotated.pdf
 /examples/react/public/ebook.pdf
@@ -88,7 +88,7 @@ tmp/
 /packages/engine/runtime/test/redaction-perf/fixtures/gray-jpeg.pdf
 /packages/engine/runtime/test/redaction-perf/fixtures/gray-jpx.pdf
 /packages/engine/runtime/test/render-baseline/fixtures/image-masks.pdf
-/packages/plugin/form/test/fixtures/i-140.pdf
+/packages/plugins/form/test/fixtures/i-140.pdf
 /packages/viewer/main/public/ebook.pdf
 /packages/viewer/main/public/fonts/Roboto-Regular.ttf
 /packages/viewer/main/test/fixtures/sample.pdf

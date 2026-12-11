@@ -41,7 +41,7 @@ import { shortcutGroupsOf } from '../../../chrome/src/ui/shortcuts-sheet';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const COMMANDS_PAGE = readFileSync(
-  resolve(here, '../../../../../docs/content/viewer/customize/commands.mdx'),
+  resolve(here, '../fixtures/upstream-docs/customize/commands.mdx'),
   'utf8',
 );
 
