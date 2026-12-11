@@ -6,7 +6,8 @@
   "packageManager": "pnpm@10.28.0",
   "license": "Apache-2.0",
   "engines": {
-    "node": ">=22"
+    "node": ">=22",
+    "pnpm": ">=10"
   },
   "scripts": {
     "build": "pnpm -r --workspace-concurrency=8 run build",
@@ -25,7 +26,8 @@
     "test:engine": "pnpm -r --workspace-concurrency=2 --filter \"./packages/engine/**\" run test",
     "bench": "node bench/node/bench.mjs",
     "bench:browser": "node bench/browser/stress.mjs",
-    "bench:fixtures": "python3 bench/fixtures/gen.py"
+    "bench:fixtures": "python3 bench/fixtures/gen.py",
+    "check:package": "node scripts/check-package.mjs"
   },
   "devDependencies": {
     "@types/node": "catalog:",

@@ -1,7 +1,7 @@
 {
   "name": "@bm-pdf-view/engine-services",
   "version": "0.1.0",
-  "private": false,
+  "private": true,
   "description": "The PDF logic of the EmbedPDF engine, the same code in the browser's worker and in Node.",
   "type": "module",
   "types": "./dist/index.d.ts",
@@ -51,7 +51,6 @@
     "@bm-pdf-view/tooling-build": "workspace:*"
   },
   "publishConfig": {
-    "access": "public",
     "exports": {
       ".": "./dist/index.js",
       "./package.json": "./package.json"

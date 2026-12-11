@@ -9,10 +9,7 @@
       "title": "PDF actions",
       "description": "PDF actions (named actions, JavaScript): useActions(), useActionsUiAdapter().",
       "dependencies": [
-        "@bm-pdf-view/core@^0.1.0",
-        "@bm-pdf-view/plugin-actions@^0.1.0",
-        "@bm-pdf-view/plugin-stage@^0.1.0",
-        "@bm-pdf-view/web@^0.1.0"
+        "bm-pdf-view@^0.1.0"
       ],
       "registryDependencies": [
         "https://hunghg255.github.io/bm-pdf-view/r/pdf-provider.json"
@@ -31,7 +28,7 @@
       "title": "PDF anchored",
       "description": "Anchor viewport UI (menus, popovers) to page geometry.",
       "dependencies": [
-        "@bm-pdf-view/web@^0.1.0"
+        "bm-pdf-view@^0.1.0"
       ],
       "files": [
         {
@@ -47,12 +44,7 @@
       "title": "PDF annotation",
       "description": "<AnnotationLayer> and the annotation and comment hooks.",
       "dependencies": [
-        "@bm-pdf-view/core@^0.1.0",
-        "@bm-pdf-view/core-annotation@^0.1.0",
-        "@bm-pdf-view/plugin-annotation@^0.1.0",
-        "@bm-pdf-view/plugin-interaction@^0.1.0",
-        "@bm-pdf-view/plugin-render@^0.1.0",
-        "@bm-pdf-view/web@^0.1.0"
+        "bm-pdf-view@^0.1.0"
       ],
       "registryDependencies": [
         "https://hunghg255.github.io/bm-pdf-view/r/pdf-anchored.json",
@@ -104,8 +96,7 @@
       "title": "PDF attachment",
       "description": "useAttachment(), useAttachmentState(): files inside the PDF.",
       "dependencies": [
-        "@bm-pdf-view/core@^0.1.0",
-        "@bm-pdf-view/plugin-attachment@^0.1.0"
+        "bm-pdf-view@^0.1.0"
       ],
       "registryDependencies": [
         "https://hunghg255.github.io/bm-pdf-view/r/pdf-provider.json"
@@ -124,10 +115,7 @@
       "title": "PDF commands",
       "description": "Commands and keyboard shortcuts: useCommand(), useCommands().",
       "dependencies": [
-        "@bm-pdf-view/core@^0.1.0",
-        "@bm-pdf-view/core-ui@^0.1.0",
-        "@bm-pdf-view/plugin-commands@^0.1.0",
-        "@bm-pdf-view/web@^0.1.0"
+        "bm-pdf-view@^0.1.0"
       ],
       "registryDependencies": [
         "https://hunghg255.github.io/bm-pdf-view/r/pdf-provider.json"
@@ -189,7 +177,7 @@
       "title": "PDF engine",
       "description": "sharedEngine(): one local PDFium WebAssembly engine (in a Web Worker) shared by every viewer in the app.",
       "dependencies": [
-        "@bm-pdf-view/engine@^0.1.0"
+        "bm-pdf-view@^0.1.0"
       ],
       "files": [
         {
@@ -205,8 +193,7 @@
       "title": "PDF fonts",
       "description": "Fonts the viewer draws and edits text with: useFonts(), useFontCss().",
       "dependencies": [
-        "@bm-pdf-view/core@^0.1.0",
-        "@bm-pdf-view/plugin-fonts@^0.1.0"
+        "bm-pdf-view@^0.1.0"
       ],
       "registryDependencies": [
         "https://hunghg255.github.io/bm-pdf-view/r/pdf-layer-utils.json",
@@ -226,15 +213,7 @@
       "title": "PDF form",
       "description": "<FormLayer> (form fields) and useForm(), useFormValue().",
       "dependencies": [
-        "@bm-pdf-view/core@^0.1.0",
-        "@bm-pdf-view/core-annotation@^0.1.0",
-        "@bm-pdf-view/plugin-actions@^0.1.0",
-        "@bm-pdf-view/plugin-annotation@^0.1.0",
-        "@bm-pdf-view/plugin-fonts@^0.1.0",
-        "@bm-pdf-view/plugin-form@^0.1.0",
-        "@bm-pdf-view/plugin-render@^0.1.0",
-        "@bm-pdf-view/plugin-signature@^0.1.0",
-        "@bm-pdf-view/web@^0.1.0"
+        "bm-pdf-view@^0.1.0"
       ],
       "registryDependencies": [
         "https://hunghg255.github.io/bm-pdf-view/r/pdf-layer-utils.json",
@@ -284,8 +263,7 @@
       "title": "PDF history",
       "description": "Undo and redo: useHistory(), useHistoryState().",
       "dependencies": [
-        "@bm-pdf-view/core@^0.1.0",
-        "@bm-pdf-view/plugin-history@^0.1.0"
+        "bm-pdf-view@^0.1.0"
       ],
       "registryDependencies": [
         "https://hunghg255.github.io/bm-pdf-view/r/pdf-provider.json"
@@ -304,8 +282,7 @@
       "title": "PDF i18n",
       "description": "Translations: useT(), i18nPlugin.",
       "dependencies": [
-        "@bm-pdf-view/core@^0.1.0",
-        "@bm-pdf-view/plugin-i18n@^0.1.0"
+        "bm-pdf-view@^0.1.0"
       ],
       "registryDependencies": [
         "https://hunghg255.github.io/bm-pdf-view/r/pdf-provider.json"
@@ -324,9 +301,7 @@
       "title": "PDF interaction",
       "description": "Tools and pointer input: useInteraction(), useToolCursor(), <PagePointerSource>.",
       "dependencies": [
-        "@bm-pdf-view/core@^0.1.0",
-        "@bm-pdf-view/plugin-interaction@^0.1.0",
-        "@bm-pdf-view/web@^0.1.0"
+        "bm-pdf-view@^0.1.0"
       ],
       "registryDependencies": [
         "https://hunghg255.github.io/bm-pdf-view/r/pdf-provider.json"
@@ -345,8 +320,7 @@
       "title": "PDF layer Utils",
       "description": "Internal: helpers several page layers share (z-order, inert, font mounts, SVG shapes, prefetch).",
       "dependencies": [
-        "@bm-pdf-view/core@^0.1.0",
-        "@bm-pdf-view/web@^0.1.0"
+        "bm-pdf-view@^0.1.0"
       ],
       "files": [
         {
@@ -382,11 +356,7 @@
       "title": "PDF link",
       "description": "<LinkLayer> (clickable links) and useLink().",
       "dependencies": [
-        "@bm-pdf-view/core@^0.1.0",
-        "@bm-pdf-view/plugin-actions@^0.1.0",
-        "@bm-pdf-view/plugin-interaction@^0.1.0",
-        "@bm-pdf-view/plugin-link@^0.1.0",
-        "@bm-pdf-view/web@^0.1.0"
+        "bm-pdf-view@^0.1.0"
       ],
       "registryDependencies": [
         "https://hunghg255.github.io/bm-pdf-view/r/pdf-provider.json",
@@ -406,8 +376,7 @@
       "title": "PDF measurement",
       "description": "Measurements (distance, perimeter, area): useMeasurement(), usePageScale(), useMeasurementReadout().",
       "dependencies": [
-        "@bm-pdf-view/core@^0.1.0",
-        "@bm-pdf-view/plugin-measurement@^0.1.0"
+        "bm-pdf-view@^0.1.0"
       ],
       "registryDependencies": [
         "https://hunghg255.github.io/bm-pdf-view/r/pdf-provider.json"
@@ -426,8 +395,7 @@
       "title": "PDF metadata",
       "description": "useMetadata(), useMetadataState(): title, author and custom fields.",
       "dependencies": [
-        "@bm-pdf-view/core@^0.1.0",
-        "@bm-pdf-view/plugin-metadata@^0.1.0"
+        "bm-pdf-view@^0.1.0"
       ],
       "registryDependencies": [
         "https://hunghg255.github.io/bm-pdf-view/r/pdf-provider.json"
@@ -446,8 +414,7 @@
       "title": "PDF outline",
       "description": "useOutline(), useOutlineState(): bookmarks.",
       "dependencies": [
-        "@bm-pdf-view/core@^0.1.0",
-        "@bm-pdf-view/plugin-outline@^0.1.0"
+        "bm-pdf-view@^0.1.0"
       ],
       "registryDependencies": [
         "https://hunghg255.github.io/bm-pdf-view/r/pdf-provider.json"
@@ -486,7 +453,7 @@
       "title": "PDF page Edit",
       "description": "usePageEdit(): rotate, move, insert and delete pages.",
       "dependencies": [
-        "@bm-pdf-view/plugin-page-edit@^0.1.0"
+        "bm-pdf-view@^0.1.0"
       ],
       "registryDependencies": [
         "https://hunghg255.github.io/bm-pdf-view/r/pdf-provider.json"
@@ -526,10 +493,7 @@
       "title": "PDF page View",
       "description": "<PageView>: one page on its own, without a Stage.",
       "dependencies": [
-        "@bm-pdf-view/core@^0.1.0",
-        "@bm-pdf-view/core-geometry@^0.1.0",
-        "@bm-pdf-view/plugin-interaction@^0.1.0",
-        "@bm-pdf-view/web@^0.1.0"
+        "bm-pdf-view@^0.1.0"
       ],
       "registryDependencies": [
         "https://hunghg255.github.io/bm-pdf-view/r/pdf-anchored.json",
@@ -590,15 +554,7 @@
       "title": "PDF provider",
       "description": "<Viewer> (the provider), <DocumentGate>, <DocumentScope> and the kernel/document hooks: useDocuments, useCapability, usePageList, ...",
       "dependencies": [
-        "@bm-pdf-view/core@^0.1.0",
-        "@bm-pdf-view/core-geometry@^0.1.0",
-        "@bm-pdf-view/plugin-annotation@^0.1.0",
-        "@bm-pdf-view/plugin-history@^0.1.0",
-        "@bm-pdf-view/plugin-interaction@^0.1.0",
-        "@bm-pdf-view/plugin-render@^0.1.0",
-        "@bm-pdf-view/plugin-selection@^0.1.0",
-        "@bm-pdf-view/plugin-stage@^0.1.0",
-        "@bm-pdf-view/web@^0.1.0"
+        "bm-pdf-view@^0.1.0"
       ],
       "files": [
         {
@@ -676,8 +632,7 @@
       "title": "PDF redaction",
       "description": "useRedaction(), usePendingRedactions().",
       "dependencies": [
-        "@bm-pdf-view/core@^0.1.0",
-        "@bm-pdf-view/plugin-redaction@^0.1.0"
+        "bm-pdf-view@^0.1.0"
       ],
       "registryDependencies": [
         "https://hunghg255.github.io/bm-pdf-view/r/pdf-provider.json"
@@ -696,9 +651,7 @@
       "title": "PDF render",
       "description": "<RenderLayer> (page pictures and the tile layer), <SnapshotLayer>, useRender().",
       "dependencies": [
-        "@bm-pdf-view/core@^0.1.0",
-        "@bm-pdf-view/plugin-render@^0.1.0",
-        "@bm-pdf-view/web@^0.1.0"
+        "bm-pdf-view@^0.1.0"
       ],
       "registryDependencies": [
         "https://hunghg255.github.io/bm-pdf-view/r/pdf-anchored.json",
@@ -739,9 +692,7 @@
       "title": "PDF search",
       "description": "<SearchLayer> (hit highlights), useSearch(), useSearchState(), useSearchHits().",
       "dependencies": [
-        "@bm-pdf-view/core@^0.1.0",
-        "@bm-pdf-view/plugin-search@^0.1.0",
-        "@bm-pdf-view/web@^0.1.0"
+        "bm-pdf-view@^0.1.0"
       ],
       "registryDependencies": [
         "https://hunghg255.github.io/bm-pdf-view/r/pdf-provider.json"
@@ -782,10 +733,7 @@
       "title": "PDF selection",
       "description": "<SelectionLayer>, <SelectionMenu>, <SelectionHandles>, useSelection().",
       "dependencies": [
-        "@bm-pdf-view/core@^0.1.0",
-        "@bm-pdf-view/plugin-selection@^0.1.0",
-        "@bm-pdf-view/plugin-stage@^0.1.0",
-        "@bm-pdf-view/web@^0.1.0"
+        "bm-pdf-view@^0.1.0"
       ],
       "registryDependencies": [
         "https://hunghg255.github.io/bm-pdf-view/r/pdf-anchored.json",
@@ -806,9 +754,7 @@
       "title": "PDF shell",
       "description": "Panels, surfaces and focus: useShell(), useSurface().",
       "dependencies": [
-        "@bm-pdf-view/core@^0.1.0",
-        "@bm-pdf-view/plugin-shell@^0.1.0",
-        "@bm-pdf-view/web@^0.1.0"
+        "bm-pdf-view@^0.1.0"
       ],
       "registryDependencies": [
         "https://hunghg255.github.io/bm-pdf-view/r/pdf-provider.json"
@@ -843,8 +789,7 @@
       "title": "PDF signature",
       "description": "useSignature() and the signer ports (personalSigner, webCryptoSigner, ...).",
       "dependencies": [
-        "@bm-pdf-view/core@^0.1.0",
-        "@bm-pdf-view/plugin-signature@^0.1.0"
+        "bm-pdf-view@^0.1.0"
       ],
       "registryDependencies": [
         "https://hunghg255.github.io/bm-pdf-view/r/pdf-provider.json",
@@ -916,11 +861,7 @@
       "title": "PDF stage",
       "description": "<Stage>: the virtualized, scrolling page view (the scroller), with zoom, page navigation and rotation in useStage()/useStageState(), and <Scrollbar>.",
       "dependencies": [
-        "@bm-pdf-view/core@^0.1.0",
-        "@bm-pdf-view/core-geometry@^0.1.0",
-        "@bm-pdf-view/plugin-interaction@^0.1.0",
-        "@bm-pdf-view/plugin-stage@^0.1.0",
-        "@bm-pdf-view/web@^0.1.0"
+        "bm-pdf-view@^0.1.0"
       ],
       "registryDependencies": [
         "https://hunghg255.github.io/bm-pdf-view/r/pdf-anchored.json",
@@ -947,8 +888,7 @@
       "title": "PDF stage Scope",
       "description": "Internal: binds a subtree to a Stage lens (used by stage, selection, link).",
       "dependencies": [
-        "@bm-pdf-view/core@^0.1.0",
-        "@bm-pdf-view/plugin-stage@^0.1.0"
+        "bm-pdf-view@^0.1.0"
       ],
       "files": [
         {
@@ -964,9 +904,7 @@
       "title": "PDF stamp",
       "description": "Stamps: useStamp(), useStampLibraries(), useStampAssets().",
       "dependencies": [
-        "@bm-pdf-view/core@^0.1.0",
-        "@bm-pdf-view/plugin-stamp@^0.1.0",
-        "@bm-pdf-view/web@^0.1.0"
+        "bm-pdf-view@^0.1.0"
       ],
       "registryDependencies": [
         "https://hunghg255.github.io/bm-pdf-view/r/pdf-provider.json"
@@ -1079,9 +1017,7 @@
       "title": "PDF toolbar Strip",
       "description": "The headless, collapsing toolbar strip from a layout (useStripView, <Toolbar>).",
       "dependencies": [
-        "@bm-pdf-view/core-ui@^0.1.0",
-        "@bm-pdf-view/plugin-commands@^0.1.0",
-        "@bm-pdf-view/web@^0.1.0"
+        "bm-pdf-view@^0.1.0"
       ],
       "registryDependencies": [
         "https://hunghg255.github.io/bm-pdf-view/r/pdf-layer-utils.json",
@@ -1118,8 +1054,7 @@
       "title": "PDF view Manager",
       "description": "Several views of documents (tabs, split panes): useViewManager().",
       "dependencies": [
-        "@bm-pdf-view/core@^0.1.0",
-        "@bm-pdf-view/plugin-view-manager@^0.1.0"
+        "bm-pdf-view@^0.1.0"
       ],
       "registryDependencies": [
         "https://hunghg255.github.io/bm-pdf-view/r/pdf-provider.json"
@@ -1138,9 +1073,7 @@
       "title": "PDF viewer (full)",
       "description": "The complete drop-in viewer: <PDFViewer src=\"...\" /> with every feature, <ToolbarItem>, <Region>, <Panel> and usePDFViewer(). Needs Tailwind CSS v4 (@tailwindcss/vite) in the app.",
       "dependencies": [
-        "@bm-pdf-view/core@^0.1.0",
-        "@bm-pdf-view/engine@^0.1.0",
-        "@bm-pdf-view/engine-core@^0.1.0"
+        "bm-pdf-view@^0.1.0"
       ],
       "registryDependencies": [
         "https://hunghg255.github.io/bm-pdf-view/r/pdf-commands.json",
@@ -1256,11 +1189,7 @@
       "title": "PDF viewer chrome",
       "description": "The full viewer's interface as one React component (<FullViewer>): toolbars, panels, thumbnails, search, annotations, forms, signatures, document tabs and theme. Styled with Tailwind v4, drawn inside the viewer's shadow root.",
       "dependencies": [
-        "@bm-pdf-view/core-fonts@^0.1.0",
-        "@bm-pdf-view/core-ui@^0.1.0",
-        "@bm-pdf-view/default-signature-fonts@^0.1.0",
-        "@bm-pdf-view/default-stamps@^0.1.0",
-        "@bm-pdf-view/web@^0.1.0"
+        "bm-pdf-view@^0.1.0"
       ],
       "devDependencies": [
         "tailwindcss@^4",

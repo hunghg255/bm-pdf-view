@@ -1,7 +1,7 @@
 {
   "name": "@bm-pdf-view/default-fallback-fonts",
   "version": "0.1.0",
-  "private": false,
+  "private": true,
   "description": "The fonts the EmbedPDF engine writes Hebrew and Arabic with: Noto Sans Hebrew and Noto Naskh Arabic, regular and bold.",
   "type": "module",
   "sideEffects": false,
@@ -24,9 +24,6 @@
       "default": "./library.js"
     },
     "./package.json": "./package.json"
-  },
-  "publishConfig": {
-    "access": "public"
   },
   "homepage": "https://hunghg255.github.io/bm-pdf-view/",
   "bugs": {

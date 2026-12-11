@@ -1,7 +1,7 @@
 {
   "name": "@bm-pdf-view/core-annotation",
   "version": "0.1.0",
-  "private": false,
+  "private": true,
   "description": "The pure annotation brain: model · update(msg)→[model,effects] · view. Content-space geometry per family, hit-testing, and tools. No DOM, engine, or framework dependencies.",
   "type": "module",
   "exports": {
@@ -9,7 +9,6 @@
     "./package.json": "./package.json"
   },
   "publishConfig": {
-    "access": "public",
     "main": "./dist/index.js",
     "module": "./dist/index.js",
     "types": "./dist/index.d.ts",

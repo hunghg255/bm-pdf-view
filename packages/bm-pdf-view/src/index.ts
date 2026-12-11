@@ -2,7 +2,7 @@
  * bm-pdf-view: the headless core of the PDF viewer, no framework.
  *
  * The main entry is the kernel (`@bm-pdf-view/core`) plus the local PDFium engine's factory.
- * Every published package is also a subpath: `bm-pdf-view/engine`, `bm-pdf-view/plugin-render`,
+ * Every workspace module is also a subpath: `bm-pdf-view/engine`, `bm-pdf-view/plugin-render`,
  * `bm-pdf-view/core-annotation`, `bm-pdf-view/web`, ...
  *
  * The React components are not on npm: add them to your app with the shadcn CLI

@@ -3,15 +3,16 @@
 The React part of bm-pdf-view is not on npm. It is a [shadcn registry](https://ui.shadcn.com/docs/registry):
 the shadcn CLI copies the source into your app, where it is yours to edit and restyle. Only the
 headless core (engine, kernel, plugins, DOM helpers) is installed from npm, and the CLI does that for
-you: each item lists the `@bm-pdf-view/*` packages it needs.
+you: each item that needs the core lists `bm-pdf-view`, the one npm package (its imports are
+`bm-pdf-view/<module>` subpaths, such as `bm-pdf-view/plugin-render`).
 
 ```sh
 # the full viewer
-npx shadcn@latest add https://<registry-host>/r/pdf-viewer.json
+npx shadcn@latest add https://hunghg255.github.io/bm-pdf-view/r/pdf-viewer.json
 
 # or just the pieces you want, and your own UI around them
-npx shadcn@latest add https://<registry-host>/r/pdf-document.json https://<registry-host>/r/pdf-pages.json \
-  https://<registry-host>/r/pdf-zoom-controls.json
+npx shadcn@latest add https://hunghg255.github.io/bm-pdf-view/r/pdf-document.json https://hunghg255.github.io/bm-pdf-view/r/pdf-pages.json \
+  https://hunghg255.github.io/bm-pdf-view/r/pdf-zoom-controls.json
 ```
 
 ## Your app
@@ -84,58 +85,58 @@ registry dependencies are added with the item.
 <!-- items:start -->
 | Item | Type | What it adds | npm dependencies | Registry dependencies |
 | :-- | :-- | :-- | :-- | :-- |
-| `pdf-actions` | component | PDF actions (named actions, JavaScript): useActions(), useActionsUiAdapter(). | `@bm-pdf-view/core` `@bm-pdf-view/plugin-actions` `@bm-pdf-view/plugin-stage` `@bm-pdf-view/web` | `pdf-provider` |
-| `pdf-anchored` | component | Anchor viewport UI (menus, popovers) to page geometry. | `@bm-pdf-view/web` | — |
-| `pdf-annotation` | component | &lt;AnnotationLayer&gt; and the annotation and comment hooks. | `@bm-pdf-view/core` `@bm-pdf-view/core-annotation` `@bm-pdf-view/plugin-annotation` `@bm-pdf-view/plugin-interaction` `@bm-pdf-view/plugin-render` `@bm-pdf-view/web` | `pdf-anchored` `pdf-layer-utils` `pdf-provider` |
+| `pdf-actions` | component | PDF actions (named actions, JavaScript): useActions(), useActionsUiAdapter(). | `bm-pdf-view` | `pdf-provider` |
+| `pdf-anchored` | component | Anchor viewport UI (menus, popovers) to page geometry. | `bm-pdf-view` | — |
+| `pdf-annotation` | component | &lt;AnnotationLayer&gt; and the annotation and comment hooks. | `bm-pdf-view` | `pdf-anchored` `pdf-layer-utils` `pdf-provider` |
 | `pdf-annotation-toolbar` | component | &lt;PdfAnnotationToolbar&gt;: pick highlight, underline, strike-out, draw, rectangle, text box, note (any tool ids you pass; a tool shows when its plugin registered it). Needs interactionPlugin() and annotationPlugin(); the text-markup tools also need selectionPlugin(). Pair with &lt;AnnotationLayer&gt; (pdf-annotation). | `lucide-react` | `pdf-annotation` `pdf-interaction` `pdf-toolbar` |
-| `pdf-attachment` | component | useAttachment(), useAttachmentState(): files inside the PDF. | `@bm-pdf-view/core` `@bm-pdf-view/plugin-attachment` | `pdf-provider` |
-| `pdf-commands` | component | Commands and keyboard shortcuts: useCommand(), useCommands(). | `@bm-pdf-view/core` `@bm-pdf-view/core-ui` `@bm-pdf-view/plugin-commands` `@bm-pdf-view/web` | `pdf-provider` |
+| `pdf-attachment` | component | useAttachment(), useAttachmentState(): files inside the PDF. | `bm-pdf-view` | `pdf-provider` |
+| `pdf-commands` | component | Commands and keyboard shortcuts: useCommand(), useCommands(). | `bm-pdf-view` | `pdf-provider` |
 | `pdf-document` | component | &lt;PdfDocument src plugins&gt;: opens one PDF (URL, bytes or File) and renders its children once it is ready. The root of a viewer you compose. | — | `pdf-engine` `pdf-provider` `pdf-utils` |
 | `pdf-download` | component | &lt;PdfDownloadButton&gt;: save the document with the changes made in the viewer. | `lucide-react` | `pdf-toolbar` `use-pdf-document-actions` |
-| `pdf-engine` | lib | sharedEngine(): one local PDFium WebAssembly engine (in a Web Worker) shared by every viewer in the app. | `@bm-pdf-view/engine` | — |
-| `pdf-fonts` | component | Fonts the viewer draws and edits text with: useFonts(), useFontCss(). | `@bm-pdf-view/core` `@bm-pdf-view/plugin-fonts` | `pdf-layer-utils` `pdf-provider` |
-| `pdf-form` | component | &lt;FormLayer&gt; (form fields) and useForm(), useFormValue(). | `@bm-pdf-view/core` `@bm-pdf-view/core-annotation` `@bm-pdf-view/plugin-actions` `@bm-pdf-view/plugin-annotation` `@bm-pdf-view/plugin-fonts` `@bm-pdf-view/plugin-form` `@bm-pdf-view/plugin-render` `@bm-pdf-view/plugin-signature` `@bm-pdf-view/web` | `pdf-layer-utils` `pdf-provider` |
+| `pdf-engine` | lib | sharedEngine(): one local PDFium WebAssembly engine (in a Web Worker) shared by every viewer in the app. | `bm-pdf-view` | — |
+| `pdf-fonts` | component | Fonts the viewer draws and edits text with: useFonts(), useFontCss(). | `bm-pdf-view` | `pdf-layer-utils` `pdf-provider` |
+| `pdf-form` | component | &lt;FormLayer&gt; (form fields) and useForm(), useFormValue(). | `bm-pdf-view` | `pdf-layer-utils` `pdf-provider` |
 | `pdf-fullscreen` | component | &lt;PdfFullscreenButton target={ref}&gt;. | `lucide-react` | `pdf-toolbar` `use-fullscreen` |
-| `pdf-history` | component | Undo and redo: useHistory(), useHistoryState(). | `@bm-pdf-view/core` `@bm-pdf-view/plugin-history` | `pdf-provider` |
-| `pdf-i18n` | component | Translations: useT(), i18nPlugin. | `@bm-pdf-view/core` `@bm-pdf-view/plugin-i18n` | `pdf-provider` |
-| `pdf-interaction` | component | Tools and pointer input: useInteraction(), useToolCursor(), &lt;PagePointerSource&gt;. | `@bm-pdf-view/core` `@bm-pdf-view/plugin-interaction` `@bm-pdf-view/web` | `pdf-provider` |
-| `pdf-layer-utils` | component | Internal: helpers several page layers share (z-order, inert, font mounts, SVG shapes, prefetch). | `@bm-pdf-view/core` `@bm-pdf-view/web` | — |
-| `pdf-link` | component | &lt;LinkLayer&gt; (clickable links) and useLink(). | `@bm-pdf-view/core` `@bm-pdf-view/plugin-actions` `@bm-pdf-view/plugin-interaction` `@bm-pdf-view/plugin-link` `@bm-pdf-view/web` | `pdf-provider` `pdf-stage-scope` |
-| `pdf-measurement` | component | Measurements (distance, perimeter, area): useMeasurement(), usePageScale(), useMeasurementReadout(). | `@bm-pdf-view/core` `@bm-pdf-view/plugin-measurement` | `pdf-provider` |
-| `pdf-metadata` | component | useMetadata(), useMetadataState(): title, author and custom fields. | `@bm-pdf-view/core` `@bm-pdf-view/plugin-metadata` | `pdf-provider` |
-| `pdf-outline` | component | useOutline(), useOutlineState(): bookmarks. | `@bm-pdf-view/core` `@bm-pdf-view/plugin-outline` | `pdf-provider` |
+| `pdf-history` | component | Undo and redo: useHistory(), useHistoryState(). | `bm-pdf-view` | `pdf-provider` |
+| `pdf-i18n` | component | Translations: useT(), i18nPlugin. | `bm-pdf-view` | `pdf-provider` |
+| `pdf-interaction` | component | Tools and pointer input: useInteraction(), useToolCursor(), &lt;PagePointerSource&gt;. | `bm-pdf-view` | `pdf-provider` |
+| `pdf-layer-utils` | component | Internal: helpers several page layers share (z-order, inert, font mounts, SVG shapes, prefetch). | `bm-pdf-view` | — |
+| `pdf-link` | component | &lt;LinkLayer&gt; (clickable links) and useLink(). | `bm-pdf-view` | `pdf-provider` `pdf-stage-scope` |
+| `pdf-measurement` | component | Measurements (distance, perimeter, area): useMeasurement(), usePageScale(), useMeasurementReadout(). | `bm-pdf-view` | `pdf-provider` |
+| `pdf-metadata` | component | useMetadata(), useMetadataState(): title, author and custom fields. | `bm-pdf-view` | `pdf-provider` |
+| `pdf-outline` | component | useOutline(), useOutlineState(): bookmarks. | `bm-pdf-view` | `pdf-provider` |
 | `pdf-outline-panel` | component | &lt;PdfOutlinePanel&gt;: the bookmarks tree. | `lucide-react` | `pdf-utils` `use-pdf-outline` |
-| `pdf-page-edit` | component | usePageEdit(): rotate, move, insert and delete pages. | `@bm-pdf-view/plugin-page-edit` | `pdf-provider` |
+| `pdf-page-edit` | component | usePageEdit(): rotate, move, insert and delete pages. | `bm-pdf-view` | `pdf-provider` |
 | `pdf-page-navigation` | component | &lt;PdfPageNavigation&gt;: previous, page number input, page count, next. | `lucide-react` | `pdf-toolbar` `pdf-utils` `use-pdf-page-navigation` |
-| `pdf-page-view` | component | &lt;PageView&gt;: one page on its own, without a Stage. | `@bm-pdf-view/core` `@bm-pdf-view/core-geometry` `@bm-pdf-view/plugin-interaction` `@bm-pdf-view/web` | `pdf-anchored` `pdf-interaction` `pdf-provider` |
+| `pdf-page-view` | component | &lt;PageView&gt;: one page on its own, without a Stage. | `bm-pdf-view` | `pdf-anchored` `pdf-interaction` `pdf-provider` |
 | `pdf-pages` | component | &lt;PdfPages&gt;: the virtualized, scrolling, zoomable pages with their pictures (render + tile layer), a scrollbar and a slot for more page layers. | — | `pdf-provider` `pdf-render` `pdf-stage` `pdf-theme` `pdf-utils` |
 | `pdf-print` | component | &lt;PdfPrintButton&gt;: the browser's print dialog for the document. | `lucide-react` | `pdf-toolbar` `use-pdf-document-actions` |
-| `pdf-provider` | component | &lt;Viewer&gt; (the provider), &lt;DocumentGate&gt;, &lt;DocumentScope&gt; and the kernel/document hooks: useDocuments, useCapability, usePageList, ... | `@bm-pdf-view/core` `@bm-pdf-view/core-geometry` `@bm-pdf-view/plugin-annotation` `@bm-pdf-view/plugin-history` `@bm-pdf-view/plugin-interaction` `@bm-pdf-view/plugin-render` `@bm-pdf-view/plugin-selection` `@bm-pdf-view/plugin-stage` `@bm-pdf-view/web` | — |
+| `pdf-provider` | component | &lt;Viewer&gt; (the provider), &lt;DocumentGate&gt;, &lt;DocumentScope&gt; and the kernel/document hooks: useDocuments, useCapability, usePageList, ... | `bm-pdf-view` | — |
 | `pdf-react` | component | Every headless component and hook at once (the index of @bm-pdf-view/react). | — | `pdf-actions` `pdf-anchored` `pdf-annotation` `pdf-attachment` `pdf-commands` `pdf-fonts` `pdf-form` `pdf-history` `pdf-i18n` `pdf-interaction` `pdf-link` `pdf-measurement` `pdf-metadata` `pdf-outline` `pdf-page-edit` `pdf-page-view` `pdf-provider` `pdf-redaction` `pdf-render` `pdf-search` `pdf-selection` `pdf-shell` `pdf-signature` `pdf-stage` `pdf-stamp` `pdf-toolbar-strip` `pdf-view-manager` |
-| `pdf-redaction` | component | useRedaction(), usePendingRedactions(). | `@bm-pdf-view/core` `@bm-pdf-view/plugin-redaction` | `pdf-provider` |
-| `pdf-render` | component | &lt;RenderLayer&gt; (page pictures and the tile layer), &lt;SnapshotLayer&gt;, useRender(). | `@bm-pdf-view/core` `@bm-pdf-view/plugin-render` `@bm-pdf-view/web` | `pdf-anchored` `pdf-layer-utils` `pdf-provider` |
+| `pdf-redaction` | component | useRedaction(), usePendingRedactions(). | `bm-pdf-view` | `pdf-provider` |
+| `pdf-render` | component | &lt;RenderLayer&gt; (page pictures and the tile layer), &lt;SnapshotLayer&gt;, useRender(). | `bm-pdf-view` | `pdf-anchored` `pdf-layer-utils` `pdf-provider` |
 | `pdf-rotate` | component | &lt;PdfRotateButtons&gt;: rotate the view a quarter turn either way. | `lucide-react` | `pdf-toolbar` `use-pdf-rotation` |
-| `pdf-search` | component | &lt;SearchLayer&gt; (hit highlights), useSearch(), useSearchState(), useSearchHits(). | `@bm-pdf-view/core` `@bm-pdf-view/plugin-search` `@bm-pdf-view/web` | `pdf-provider` |
+| `pdf-search` | component | &lt;SearchLayer&gt; (hit highlights), useSearch(), useSearchState(), useSearchHits(). | `bm-pdf-view` | `pdf-provider` |
 | `pdf-search-bar` | component | &lt;PdfSearchBar&gt;: search input with match count and previous/next. Highlights come from &lt;SearchLayer&gt; (pdf-search). | `lucide-react` | `pdf-search` `pdf-toolbar` `pdf-utils` `use-pdf-search` |
-| `pdf-selection` | component | &lt;SelectionLayer&gt;, &lt;SelectionMenu&gt;, &lt;SelectionHandles&gt;, useSelection(). | `@bm-pdf-view/core` `@bm-pdf-view/plugin-selection` `@bm-pdf-view/plugin-stage` `@bm-pdf-view/web` | `pdf-anchored` `pdf-provider` `pdf-stage-scope` |
-| `pdf-shell` | component | Panels, surfaces and focus: useShell(), useSurface(). | `@bm-pdf-view/core` `@bm-pdf-view/plugin-shell` `@bm-pdf-view/web` | `pdf-provider` |
+| `pdf-selection` | component | &lt;SelectionLayer&gt;, &lt;SelectionMenu&gt;, &lt;SelectionHandles&gt;, useSelection(). | `bm-pdf-view` | `pdf-anchored` `pdf-provider` `pdf-stage-scope` |
+| `pdf-shell` | component | Panels, surfaces and focus: useShell(), useSurface(). | `bm-pdf-view` | `pdf-provider` |
 | `pdf-sidebar` | component | &lt;PdfSidebar&gt;: a side panel (left or right) with an optional header, for thumbnails, bookmarks or results. | — | `pdf-utils` |
-| `pdf-signature` | component | useSignature() and the signer ports (personalSigner, webCryptoSigner, ...). | `@bm-pdf-view/core` `@bm-pdf-view/plugin-signature` | `pdf-provider` `pdf-stamp` |
+| `pdf-signature` | component | useSignature() and the signer ports (personalSigner, webCryptoSigner, ...). | `bm-pdf-view` | `pdf-provider` `pdf-stamp` |
 | `pdf-signature-banner` | component | &lt;PdfSignatureBanner&gt;: "This document has N digital signature(s)" or "No digital signatures", with a button that jumps to each signature. | — | `pdf-utils` `use-pdf-digital-signatures` |
 | `pdf-signature-list` | component | &lt;PdfSignatureList&gt;: every signature field (visible, invisible, unsigned) with signer, time and page, for a sidebar; a click scrolls to it. | — | `pdf-utils` `use-pdf-digital-signatures` |
 | `pdf-signature-overlay` | component | &lt;PdfSignatureOverlay&gt;: a page layer that frames each signed, visible digital signature with a "✓ Digital signature" badge and a details popover (signer, time, reason). Pictures of signatures get nothing. Put it in &lt;PdfPages layers&gt;. | — | `pdf-provider` `pdf-utils` `use-pdf-digital-signatures` |
-| `pdf-stage` | component | &lt;Stage&gt;: the virtualized, scrolling page view (the scroller), with zoom, page navigation and rotation in useStage()/useStageState(), and &lt;Scrollbar&gt;. | `@bm-pdf-view/core` `@bm-pdf-view/core-geometry` `@bm-pdf-view/plugin-interaction` `@bm-pdf-view/plugin-stage` `@bm-pdf-view/web` | `pdf-anchored` `pdf-layer-utils` `pdf-provider` `pdf-stage-scope` |
-| `pdf-stage-scope` | component | Internal: binds a subtree to a Stage lens (used by stage, selection, link). | `@bm-pdf-view/core` `@bm-pdf-view/plugin-stage` | — |
-| `pdf-stamp` | component | Stamps: useStamp(), useStampLibraries(), useStampAssets(). | `@bm-pdf-view/core` `@bm-pdf-view/plugin-stamp` `@bm-pdf-view/web` | `pdf-provider` |
+| `pdf-stage` | component | &lt;Stage&gt;: the virtualized, scrolling page view (the scroller), with zoom, page navigation and rotation in useStage()/useStageState(), and &lt;Scrollbar&gt;. | `bm-pdf-view` | `pdf-anchored` `pdf-layer-utils` `pdf-provider` `pdf-stage-scope` |
+| `pdf-stage-scope` | component | Internal: binds a subtree to a Stage lens (used by stage, selection, link). | `bm-pdf-view` | — |
+| `pdf-stamp` | component | Stamps: useStamp(), useStampLibraries(), useStampAssets(). | `bm-pdf-view` | `pdf-provider` |
 | `pdf-theme` | theme | The viewer's CSS variables on top of the shadcn tokens: --pdf-canvas (behind the pages) as the bg-pdf-canvas utility, in light and dark. | — | — |
 | `pdf-thumbnails` | component | &lt;PdfThumbnails&gt; and thumbnailsPlugin(): a second Stage lens as a scrolling column of page thumbnails that follows the main view. | — | `pdf-provider` `pdf-render` `pdf-stage` `pdf-utils` |
 | `pdf-thumbnails-viewer` | block | Block: thumbnail sidebar, search with highlights, text selection, zoom, rotation, print, download and fullscreen. | `lucide-react` | `pdf-document` `pdf-download` `pdf-fullscreen` `pdf-interaction` `pdf-page-navigation` `pdf-pages` `pdf-print` `pdf-render` `pdf-rotate` `pdf-search` `pdf-search-bar` `pdf-selection` `pdf-sidebar` `pdf-stage` `pdf-thumbnails` `pdf-toolbar` `pdf-utils` `pdf-zoom-controls` |
 | `pdf-toolbar` | component | &lt;Toolbar&gt;, &lt;ToolbarGroup&gt;, &lt;ToolbarButton&gt;, &lt;ToolbarSeparator&gt;, &lt;ToolbarSpacer&gt;: styled with the shadcn tokens, className passthrough. | — | `pdf-utils` |
-| `pdf-toolbar-strip` | component | The headless, collapsing toolbar strip from a layout (useStripView, &lt;Toolbar&gt;). | `@bm-pdf-view/core-ui` `@bm-pdf-view/plugin-commands` `@bm-pdf-view/web` | `pdf-layer-utils` `pdf-provider` |
+| `pdf-toolbar-strip` | component | The headless, collapsing toolbar strip from a layout (useStripView, &lt;Toolbar&gt;). | `bm-pdf-view` | `pdf-layer-utils` `pdf-provider` |
 | `pdf-utils` | lib | cn(): class names joined, later Tailwind classes winning (clsx + tailwind-merge). | `clsx` `tailwind-merge` | — |
-| `pdf-view-manager` | component | Several views of documents (tabs, split panes): useViewManager(). | `@bm-pdf-view/core` `@bm-pdf-view/plugin-view-manager` | `pdf-provider` |
-| `pdf-viewer` | block | The complete drop-in viewer: &lt;PDFViewer src="..." /&gt; with every feature, &lt;ToolbarItem&gt;, &lt;Region&gt;, &lt;Panel&gt; and usePDFViewer(). Needs Tailwind CSS v4 (@tailwindcss/vite) in the app. | `@bm-pdf-view/core` `@bm-pdf-view/engine` `@bm-pdf-view/engine-core` | `pdf-commands` `pdf-provider` `pdf-viewer-chrome` |
-| `pdf-viewer-chrome` | component | The full viewer's interface as one React component (&lt;FullViewer&gt;): toolbars, panels, thumbnails, search, annotations, forms, signatures, document tabs and theme. Styled with Tailwind v4, drawn inside the viewer's shadow root. | `@bm-pdf-view/core-fonts` `@bm-pdf-view/core-ui` `@bm-pdf-view/default-signature-fonts` `@bm-pdf-view/default-stamps` `@bm-pdf-view/web` | `pdf-actions` `pdf-anchored` `pdf-annotation` `pdf-attachment` `pdf-commands` `pdf-fonts` `pdf-form` `pdf-history` `pdf-i18n` `pdf-interaction` `pdf-link` `pdf-measurement` `pdf-metadata` `pdf-outline` `pdf-page-edit` `pdf-provider` `pdf-redaction` `pdf-render` `pdf-search` `pdf-selection` `pdf-shell` `pdf-signature` `pdf-stage` `pdf-stamp` `pdf-toolbar-strip` |
+| `pdf-view-manager` | component | Several views of documents (tabs, split panes): useViewManager(). | `bm-pdf-view` | `pdf-provider` |
+| `pdf-viewer` | block | The complete drop-in viewer: &lt;PDFViewer src="..." /&gt; with every feature, &lt;ToolbarItem&gt;, &lt;Region&gt;, &lt;Panel&gt; and usePDFViewer(). Needs Tailwind CSS v4 (@tailwindcss/vite) in the app. | `bm-pdf-view` | `pdf-commands` `pdf-provider` `pdf-viewer-chrome` |
+| `pdf-viewer-chrome` | component | The full viewer's interface as one React component (&lt;FullViewer&gt;): toolbars, panels, thumbnails, search, annotations, forms, signatures, document tabs and theme. Styled with Tailwind v4, drawn inside the viewer's shadow root. | `bm-pdf-view` | `pdf-actions` `pdf-anchored` `pdf-annotation` `pdf-attachment` `pdf-commands` `pdf-fonts` `pdf-form` `pdf-history` `pdf-i18n` `pdf-interaction` `pdf-link` `pdf-measurement` `pdf-metadata` `pdf-outline` `pdf-page-edit` `pdf-provider` `pdf-redaction` `pdf-render` `pdf-search` `pdf-selection` `pdf-shell` `pdf-signature` `pdf-stage` `pdf-stamp` `pdf-toolbar-strip` |
 | `pdf-viewer-minimal` | block | Block: pages + zoom + page navigation, composed from the granular items. | — | `pdf-document` `pdf-page-navigation` `pdf-pages` `pdf-render` `pdf-stage` `pdf-toolbar` `pdf-utils` `pdf-zoom-controls` |
 | `pdf-zoom-controls` | component | &lt;PdfZoomControls&gt;: − 100 % +, fit width, fit page. | `lucide-react` | `pdf-toolbar` `pdf-utils` `use-pdf-zoom` |
 | `use-fullscreen` | hook | Fullscreen for one element: isFullscreen and toggle(). | — | — |
@@ -151,8 +152,9 @@ registry dependencies are added with the item.
 ## Building and hosting the registry
 
 ```sh
-REGISTRY_URL=https://<registry-host>/r pnpm registry:build   # → registry/registry.json, registry/public/r/*.json
-pnpm registry:serve                                          # serves registry/public on :4545 to try it
+pnpm registry:build                                         # → registry/registry.json, registry/public/r/*.json
+REGISTRY_URL=http://localhost:4545/r pnpm registry:build    # links for a local try-out
+pnpm registry:serve                                         # serves registry/public on :4545
 ```
 
 `registry/scripts/build-registry.mjs` reads the React sources where they live
@@ -164,14 +166,17 @@ pnpm registry:serve                                          # serves registry/p
   `@bm-pdf-view/viewer`, `@bm-pdf-view/viewer-react`) turned into the shadcn alias of the file
   (`@/components/bm-pdf-view/react/<x>`) and a registry dependency on the item holding it;
 - relative imports that leave an item turned into the alias form too;
-- imports of published packages kept, as the item's npm `dependencies`;
+- imports of the core modules (`@bm-pdf-view/core`, `@bm-pdf-view/plugin-render/contract`, ...)
+  turned into the same subpath of the npm package (`bm-pdf-view/core`, ...), and `bm-pdf-view` added
+  to the item's npm `dependencies`;
 - unused imports dropped and `process.env.NODE_ENV` typed in place, so an app with a strict tsconfig
   (`noUnusedLocals`, no `@types/node`) typechecks;
 - the full viewer's stylesheet fixed for its shadow root when it is made (what the viewer's own Vite
   build does with a PostCSS step).
 
 Then `shadcn build` turns `registry.json` into `public/r/*.json`. `REGISTRY_URL` is baked into the
-items' `registryDependencies`, so build with the URL you host `r/` at. A new module in
+items' `registryDependencies`; it defaults to https://hunghg255.github.io/bm-pdf-view/r, where the
+docs deploy publishes `r/` to GitHub Pages. A new module in
 `@bm-pdf-view/react/src` goes with the item that imports it (or the shared internals); list it in
 `REACT_HELPERS` to say where it goes.
 
@@ -179,11 +184,11 @@ items' `registryDependencies`, so build with the URL you host `r/` at. A new mod
 
 Phần React của bm-pdf-view không phát hành lên npm mà phân phối theo kiểu shadcn/ui: CLI của shadcn
 chép mã nguồn vào ứng dụng của bạn để bạn tự sửa và đổi giao diện. Chỉ phần lõi (engine PDFium, kernel,
-plugin) cài từ npm, và CLI tự cài các gói `@bm-pdf-view/*` mà mỗi item cần.
+plugin) cài từ npm qua một gói duy nhất `bm-pdf-view`, và CLI tự cài gói này khi item cần.
 
 ```sh
-npx shadcn@latest add https://<registry-host>/r/pdf-viewer.json          # trình xem đầy đủ
-npx shadcn@latest add https://<registry-host>/r/pdf-viewer-minimal.json  # trang + zoom + chuyển trang
+npx shadcn@latest add https://hunghg255.github.io/bm-pdf-view/r/pdf-viewer.json          # trình xem đầy đủ
+npx shadcn@latest add https://hunghg255.github.io/bm-pdf-view/r/pdf-viewer-minimal.json  # trang + zoom + chuyển trang
 ```
 
 Có thể chỉ thêm từng phần nhỏ (`pdf-document`, `pdf-pages`, `pdf-zoom-controls`, `pdf-thumbnails`,

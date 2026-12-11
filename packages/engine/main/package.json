@@ -1,7 +1,7 @@
 {
   "name": "@bm-pdf-view/engine",
   "version": "0.1.0",
-  "private": false,
+  "private": true,
   "description": "The EmbedPDF engine: opens, renders, searches, edits and saves PDF files in the browser and in Node, with one typed API.",
   "type": "module",
   "types": "./dist/index.d.ts",
@@ -89,7 +89,6 @@
     "vitest": "catalog:"
   },
   "publishConfig": {
-    "access": "public",
     "exports": {
       ".": {
         "es2020": "./dist/portable.js",

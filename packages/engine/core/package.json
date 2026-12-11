@@ -1,7 +1,7 @@
 {
   "name": "@bm-pdf-view/engine-core",
   "version": "0.1.0",
-  "private": false,
+  "private": true,
   "description": "The contract every EmbedPDF engine follows: its types, its errors and the shape of every call.",
   "type": "module",
   "types": "./dist/index.d.ts",
@@ -73,7 +73,6 @@
     "vitest": "catalog:"
   },
   "publishConfig": {
-    "access": "public",
     "exports": {
       ".": "./dist/index.js",
       "./conformance": "./dist/conformance.js",

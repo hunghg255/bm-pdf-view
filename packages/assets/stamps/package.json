@@ -1,7 +1,7 @@
 {
   "name": "@bm-pdf-view/default-stamps",
   "version": "0.1.0",
-  "private": false,
+  "private": true,
   "description": "The standard rubber-stamp library as Acrobat-compatible PDFs, one per locale: title, /Names /Pages registry (identifier=label), vector artwork. Import with @bm-pdf-view/plugin-stamp or drop into Acrobat's Stamps folder.",
   "type": "module",
   "sideEffects": false,
@@ -33,9 +33,6 @@
       "default": "./library.js"
     },
     "./package.json": "./package.json"
-  },
-  "publishConfig": {
-    "access": "public"
   },
   "homepage": "https://hunghg255.github.io/bm-pdf-view/",
   "bugs": {

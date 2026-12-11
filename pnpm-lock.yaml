@@ -139,6 +139,28 @@ importers:
 
   packages/bm-pdf-view:
     dependencies:
+      '@jitl/quickjs-singlefile-browser-release-sync':
+        specifier: 0.31.0
+        version: 0.31.0
+      '@jitl/quickjs-wasmfile-release-sync':
+        specifier: 0.31.0
+        version: 0.31.0
+      asn1js:
+        specifier: ^4.0.0
+        version: 4.1.0
+      bidi-js:
+        specifier: 1.1.0
+        version: 1.1.0
+      pkijs:
+        specifier: ^4.0.1
+        version: 4.0.1(asn1js@4.1.0)
+      quickjs-emscripten-core:
+        specifier: 0.31.0
+        version: 0.31.0
+      zod:
+        specifier: ^4.6.6
+        version: 4.6.7
+    devDependencies:
       '@bm-pdf-view/core':
         specifier: workspace:*
         version: link:../core/main
@@ -172,12 +194,30 @@ importers:
       '@bm-pdf-view/core-ui':
         specifier: workspace:*
         version: link:../core/ui
+      '@bm-pdf-view/default-fallback-fonts':
+        specifier: workspace:*
+        version: link:../assets/fallback-fonts
+      '@bm-pdf-view/default-signature-fonts':
+        specifier: workspace:*
+        version: link:../assets/signature-fonts
+      '@bm-pdf-view/default-stamps':
+        specifier: workspace:*
+        version: link:../assets/stamps
       '@bm-pdf-view/engine':
         specifier: workspace:*
         version: link:../engine/main
       '@bm-pdf-view/engine-core':
         specifier: workspace:*
         version: link:../engine/core
+      '@bm-pdf-view/engine-runtime':
+        specifier: workspace:*
+        version: link:../engine/runtime
+      '@bm-pdf-view/engine-runtime-wasm32':
+        specifier: workspace:*
+        version: link:../engine/runtime/npm/wasm32
+      '@bm-pdf-view/engine-services':
+        specifier: workspace:*
+        version: link:../engine/services
       '@bm-pdf-view/plugin-actions':
         specifier: workspace:*
         version: link:../plugins/actions
@@ -247,13 +287,12 @@ importers:
       '@bm-pdf-view/plugin-view-manager':
         specifier: workspace:*
         version: link:../plugins/view-manager
-      '@bm-pdf-view/web':
-        specifier: workspace:*
-        version: link:../web
-    devDependencies:
       '@bm-pdf-view/tooling-build':
         specifier: workspace:*
         version: link:../../tooling/build
+      '@bm-pdf-view/web':
+        specifier: workspace:*
+        version: link:../web
       typescript:
         specifier: 'catalog:'
         version: 7.0.2

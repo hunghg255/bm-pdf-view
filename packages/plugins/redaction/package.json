@@ -1,7 +1,7 @@
 {
   "name": "@bm-pdf-view/plugin-redaction",
   "version": "0.1.0",
-  "private": false,
+  "private": true,
   "description": "Document-scoped redaction: the destructive apply stage over redact annotation marks — pending queue view, collateral estimation, and the doc.redaction.apply wrapper. Marking itself rides the annotation plane.",
   "type": "module",
   "exports": {
@@ -10,7 +10,6 @@
     "./package.json": "./package.json"
   },
   "publishConfig": {
-    "access": "public",
     "main": "./dist/index.js",
     "module": "./dist/index.js",
     "types": "./dist/index.d.ts",

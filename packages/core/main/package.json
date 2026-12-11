@@ -1,7 +1,7 @@
 {
   "name": "@bm-pdf-view/core",
   "version": "0.1.0",
-  "private": false,
+  "private": true,
   "description": "The kernel of EmbedPDF's headless viewer: plugins, what each one can do, and their state. No DOM, no framework.",
   "type": "module",
   "exports": {
@@ -11,7 +11,6 @@
     "./package.json": "./package.json"
   },
   "publishConfig": {
-    "access": "public",
     "main": "./dist/index.js",
     "module": "./dist/index.js",
     "types": "./dist/index.d.ts",

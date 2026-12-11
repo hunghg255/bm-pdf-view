@@ -1,7 +1,7 @@
 {
   "name": "@bm-pdf-view/plugin-signature",
   "version": "0.1.0",
-  "private": false,
+  "private": true,
   "description": "Document-scoped digital signing: sign a signature field with a mark (a stamp-library asset or bytes you bring) through a signer port, fill it visually without sealing, validate what is signed, and drop an armed mark onto a field. Owns the act, never a mark — marks are the stamp plugin's.",
   "type": "module",
   "exports": {
@@ -10,7 +10,6 @@
     "./package.json": "./package.json"
   },
   "publishConfig": {
-    "access": "public",
     "main": "./dist/index.js",
     "module": "./dist/index.js",
     "types": "./dist/index.d.ts",

@@ -1,7 +1,7 @@
 {
   "name": "@bm-pdf-view/plugin-annotation",
   "version": "0.1.0",
-  "private": false,
+  "private": true,
   "description": "Annotation feature plugin: the pure annotation-core wired to the engine repository (optimistic create/patch/delete) + the interaction hub (ambient edit + draw tools). Behaviors (forms) plug in here.",
   "type": "module",
   "exports": {
@@ -13,7 +13,6 @@
     "./package.json": "./package.json"
   },
   "publishConfig": {
-    "access": "public",
     "main": "./dist/index.js",
     "module": "./dist/index.js",
     "types": "./dist/index.d.ts",

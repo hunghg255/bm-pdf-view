@@ -1,7 +1,7 @@
 {
   "name": "@bm-pdf-view/web",
   "version": "0.1.0",
-  "private": false,
+  "private": true,
   "description": "The browser code EmbedPDF's framework packages share: gestures, cursors, the clipboard, file dialogs and printing.",
   "type": "module",
   "sideEffects": false,
@@ -10,7 +10,6 @@
     "./package.json": "./package.json"
   },
   "publishConfig": {
-    "access": "public",
     "main": "./dist/index.js",
     "module": "./dist/index.js",
     "types": "./dist/index.d.ts",

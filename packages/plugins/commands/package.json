@@ -1,7 +1,7 @@
 {
   "name": "@bm-pdf-view/plugin-commands",
   "version": "0.1.0",
-  "private": false,
+  "private": true,
   "description": "Commands for EmbedPDF: named actions with a label, an icon, a state and a shortcut, for toolbars, menus and the keyboard.",
   "type": "module",
   "exports": {
@@ -12,7 +12,6 @@
     "./package.json": "./package.json"
   },
   "publishConfig": {
-    "access": "public",
     "main": "./dist/index.js",
     "module": "./dist/index.js",
     "types": "./dist/index.d.ts",

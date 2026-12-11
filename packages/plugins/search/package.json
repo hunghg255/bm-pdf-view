@@ -1,7 +1,7 @@
 {
   "name": "@bm-pdf-view/plugin-search",
   "version": "0.1.0",
-  "private": false,
+  "private": true,
   "description": "Text search for EmbedPDF: finds text across a document and shows every match.",
   "type": "module",
   "exports": {
@@ -10,7 +10,6 @@
     "./package.json": "./package.json"
   },
   "publishConfig": {
-    "access": "public",
     "main": "./dist/index.js",
     "module": "./dist/index.js",
     "types": "./dist/index.d.ts",

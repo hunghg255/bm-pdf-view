@@ -1,7 +1,7 @@
 {
   "name": "@bm-pdf-view/core-ui",
   "version": "0.1.0",
-  "private": false,
+  "private": true,
   "description": "Toolbar logic for EmbedPDF: fits items into the space there is, moves the rest to a menu, and reads keyboard shortcuts. No DOM.",
   "type": "module",
   "sideEffects": false,
@@ -10,7 +10,6 @@
     "./package.json": "./package.json"
   },
   "publishConfig": {
-    "access": "public",
     "main": "./dist/index.js",
     "module": "./dist/index.js",
     "types": "./dist/index.d.ts",

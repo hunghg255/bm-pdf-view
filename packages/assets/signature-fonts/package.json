@@ -1,7 +1,7 @@
 {
   "name": "@bm-pdf-view/default-signature-fonts",
   "version": "0.1.0",
-  "private": false,
+  "private": true,
   "description": "Three handwriting fonts for typed signatures and initials in EmbedPDF: Allura, Great Vibes and Caveat.",
   "type": "module",
   "sideEffects": false,
@@ -23,9 +23,6 @@
       "default": "./library.js"
     },
     "./package.json": "./package.json"
-  },
-  "publishConfig": {
-    "access": "public"
   },
   "homepage": "https://hunghg255.github.io/bm-pdf-view/",
   "bugs": {

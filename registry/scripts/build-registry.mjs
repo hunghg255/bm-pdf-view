@@ -13,8 +13,10 @@
  *     shadcn alias of the file it names (`@/components/bm-pdf-view/react/<x>`), and the item gets a
  *     `registryDependencies` entry on the item that holds that file;
  *   - a relative import that leaves the item becomes the alias form too (one inside it stays);
- *   - an import of a published package (`@bm-pdf-view/core`, `@bm-pdf-view/plugin-*`, ...) stays,
- *     and the package lands in the item's npm `dependencies`;
+ *   - an import of a core module (`@bm-pdf-view/core`, `@bm-pdf-view/plugin-render/contract`, ...)
+ *     becomes the same subpath of the one npm package (`bm-pdf-view/core`,
+ *     `bm-pdf-view/plugin-render/contract`), and `bm-pdf-view` lands in the item's npm
+ *     `dependencies`;
  *   - `process.env.NODE_ENV` keeps its text (every bundler replaces it) and gets a module-local type,
  *     so an app without @types/node typechecks.
  *
@@ -53,6 +55,18 @@ const workspacePackages = new Map(); // name → { dir, json }
   }
 })(path.join(repo, 'packages'));
 const isPublished = (name) => workspacePackages.has(name) && workspacePackages.get(name).json.private !== true;
+/**
+ * npm gets one package, `bm-pdf-view`, which bundles the private `@bm-pdf-view/*` core modules:
+ * `@bm-pdf-view/plugin-render/contract` is `bm-pdf-view/plugin-render/contract` there. The
+ * subpath for a workspace specifier, or null when the umbrella doesn't export it.
+ */
+const umbrellaJson = workspacePackages.get('bm-pdf-view').json;
+const umbrellaExports = new Set(Object.keys(umbrellaJson.publishConfig?.exports ?? umbrellaJson.exports ?? {}));
+const toUmbrella = (value) => {
+  if (!value.startsWith('@bm-pdf-view/')) return null;
+  const rest = value.slice('@bm-pdf-view/'.length).split('?')[0];
+  return umbrellaExports.has(`./${rest}`) ? `bm-pdf-view/${rest}` : null;
+};
 const npmRange = (name) =>
   `${name}@${process.env.NPM_VERSION ?? `^${workspacePackages.get(name).json.version}`}`;
 
@@ -336,6 +350,10 @@ for (const file of files.values()) {
         if (priv) {
           target = priv;
           replacement = aliasOf(priv.file);
+        } else if (toUmbrella(value)) {
+          // A module bundled into the one npm package: `@bm-pdf-view/<pkg>[/sub]` → `bm-pdf-view/<pkg>[/sub]`.
+          replacement = toUmbrella(value);
+          item.deps.add('bm-pdf-view');
         } else if (isPublished(packageOf(value))) item.deps.add(packageOf(value));
         else throw new Error(`${file.abs}: ${value} is neither published nor a registry file`);
       } else if (!PEERS.has(packageOf(value)) && !value.startsWith('node:')) {
@@ -343,7 +361,7 @@ for (const file of files.values()) {
       }
       if (target && target.file.item !== file.item) item.registryDeps.add(target.file.item);
       if (replacement !== null) {
-        const finalSpec = `${replacement}${target.query ? `?${target.query}` : ''}`;
+        const finalSpec = `${replacement}${target?.query ? `?${target.query}` : ''}`;
         code = `${code.slice(0, spec.start)}${quoted[0]}${finalSpec}${quoted[0]}${code.slice(spec.end)}`;
       }
     }

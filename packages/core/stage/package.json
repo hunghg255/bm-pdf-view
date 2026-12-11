@@ -1,7 +1,7 @@
 {
   "name": "@bm-pdf-view/core-stage",
   "version": "0.1.0",
-  "private": false,
+  "private": true,
   "description": "The layout and the camera of EmbedPDF's Stage: where the pages are, and which part of them is in view. No DOM.",
   "type": "module",
   "exports": {
@@ -9,7 +9,6 @@
     "./package.json": "./package.json"
   },
   "publishConfig": {
-    "access": "public",
     "main": "./dist/index.js",
     "module": "./dist/index.js",
     "types": "./dist/index.d.ts",

@@ -1,7 +1,7 @@
 {
   "name": "@bm-pdf-view/plugin-page-edit",
   "version": "0.1.0",
-  "private": false,
+  "private": true,
   "description": "Page editing for EmbedPDF: rotates, reorders, inserts and deletes pages.",
   "type": "module",
   "exports": {
@@ -10,7 +10,6 @@
     "./package.json": "./package.json"
   },
   "publishConfig": {
-    "access": "public",
     "main": "./dist/index.js",
     "module": "./dist/index.js",
     "types": "./dist/index.d.ts",

@@ -2,7 +2,7 @@
   "name": "bm-pdf-view",
   "version": "0.1.0",
   "private": false,
-  "description": "The headless core of bm-pdf-view, no framework: the kernel, the PDFium WebAssembly engine, every plugin and the DOM helpers, one subpath each. The React UI is added with the shadcn CLI.",
+  "description": "A headless PDF viewer engine: PDFium compiled to WebAssembly in a Web Worker, the kernel, every plugin and the DOM helpers, in one package with a subpath each. The React UI is added with the shadcn CLI.",
   "type": "module",
   "sideEffects": false,
   "exports": {
@@ -15,48 +15,137 @@
     "./core-geometry": "./src/core-geometry.ts",
     "./core-js-sandbox": "./src/core-js-sandbox.ts",
     "./core-signature": "./src/core-signature.ts",
+    "./core-signature/server": "./src/core-signature.server.ts",
     "./core-stage": "./src/core-stage.ts",
     "./core-text": "./src/core-text.ts",
     "./core-ui": "./src/core-ui.ts",
+    "./core/commands": "./src/core.commands.ts",
+    "./core/testing": "./src/core.testing.ts",
+    "./default-fallback-fonts/library": "./src/default-fallback-fonts.library.ts",
+    "./default-signature-fonts/library": "./src/default-signature-fonts.library.ts",
+    "./default-stamps/library": "./src/default-stamps.library.ts",
     "./engine": "./src/engine.ts",
     "./engine-core": "./src/engine-core.ts",
+    "./engine-core/conformance": "./src/engine-core.conformance.ts",
+    "./engine-core/public": "./src/engine-core.public.ts",
+    "./engine-core/runtime": "./src/engine-core.runtime.ts",
+    "./engine-core/validation": "./src/engine-core.validation.ts",
+    "./engine-core/wire": "./src/engine-core.wire.ts",
+    "./engine-runtime": "./src/engine-runtime.ts",
+    "./engine-runtime/build-id": "./src/engine-runtime.build-id.ts",
+    "./engine-services": "./src/engine-services.ts",
+    "./engine/portable": "./src/engine.portable.ts",
     "./plugin-actions": "./src/plugin-actions.ts",
+    "./plugin-actions/contract": "./src/plugin-actions.contract.ts",
+    "./plugin-actions/contract/host": "./src/plugin-actions.contract.host.ts",
     "./plugin-annotation": "./src/plugin-annotation.ts",
+    "./plugin-annotation/authoring": "./src/plugin-annotation.authoring.ts",
+    "./plugin-annotation/commands": "./src/plugin-annotation.commands.ts",
+    "./plugin-annotation/contract": "./src/plugin-annotation.contract.ts",
+    "./plugin-annotation/contract/host": "./src/plugin-annotation.contract.host.ts",
     "./plugin-attachment": "./src/plugin-attachment.ts",
+    "./plugin-attachment/contract": "./src/plugin-attachment.contract.ts",
     "./plugin-commands": "./src/plugin-commands.ts",
+    "./plugin-commands/contract": "./src/plugin-commands.contract.ts",
+    "./plugin-commands/contract/host": "./src/plugin-commands.contract.host.ts",
+    "./plugin-commands/standard": "./src/plugin-commands.standard.ts",
     "./plugin-fonts": "./src/plugin-fonts.ts",
+    "./plugin-fonts/contract": "./src/plugin-fonts.contract.ts",
     "./plugin-form": "./src/plugin-form.ts",
+    "./plugin-form/contract": "./src/plugin-form.contract.ts",
+    "./plugin-form/contract/host": "./src/plugin-form.contract.host.ts",
+    "./plugin-form/scripting": "./src/plugin-form.scripting.ts",
     "./plugin-history": "./src/plugin-history.ts",
+    "./plugin-history/commands": "./src/plugin-history.commands.ts",
+    "./plugin-history/contract": "./src/plugin-history.contract.ts",
     "./plugin-i18n": "./src/plugin-i18n.ts",
+    "./plugin-i18n/contract": "./src/plugin-i18n.contract.ts",
     "./plugin-interaction": "./src/plugin-interaction.ts",
+    "./plugin-interaction/commands": "./src/plugin-interaction.commands.ts",
+    "./plugin-interaction/contract": "./src/plugin-interaction.contract.ts",
+    "./plugin-interaction/contract/host": "./src/plugin-interaction.contract.host.ts",
     "./plugin-link": "./src/plugin-link.ts",
+    "./plugin-link/contract": "./src/plugin-link.contract.ts",
+    "./plugin-link/contract/host": "./src/plugin-link.contract.host.ts",
     "./plugin-measurement": "./src/plugin-measurement.ts",
+    "./plugin-measurement/contract": "./src/plugin-measurement.contract.ts",
     "./plugin-metadata": "./src/plugin-metadata.ts",
+    "./plugin-metadata/contract": "./src/plugin-metadata.contract.ts",
     "./plugin-outline": "./src/plugin-outline.ts",
+    "./plugin-outline/contract": "./src/plugin-outline.contract.ts",
     "./plugin-page-edit": "./src/plugin-page-edit.ts",
+    "./plugin-page-edit/contract": "./src/plugin-page-edit.contract.ts",
     "./plugin-redaction": "./src/plugin-redaction.ts",
+    "./plugin-redaction/contract": "./src/plugin-redaction.contract.ts",
     "./plugin-render": "./src/plugin-render.ts",
+    "./plugin-render/commands": "./src/plugin-render.commands.ts",
+    "./plugin-render/contract": "./src/plugin-render.contract.ts",
+    "./plugin-render/contract/host": "./src/plugin-render.contract.host.ts",
     "./plugin-search": "./src/plugin-search.ts",
+    "./plugin-search/contract": "./src/plugin-search.contract.ts",
     "./plugin-selection": "./src/plugin-selection.ts",
+    "./plugin-selection/commands": "./src/plugin-selection.commands.ts",
+    "./plugin-selection/contract": "./src/plugin-selection.contract.ts",
+    "./plugin-selection/contract/host": "./src/plugin-selection.contract.host.ts",
     "./plugin-shell": "./src/plugin-shell.ts",
+    "./plugin-shell/contract": "./src/plugin-shell.contract.ts",
     "./plugin-signature": "./src/plugin-signature.ts",
+    "./plugin-signature/contract": "./src/plugin-signature.contract.ts",
     "./plugin-stage": "./src/plugin-stage.ts",
+    "./plugin-stage/commands": "./src/plugin-stage.commands.ts",
+    "./plugin-stage/contract": "./src/plugin-stage.contract.ts",
+    "./plugin-stage/contract/host": "./src/plugin-stage.contract.host.ts",
     "./plugin-stamp": "./src/plugin-stamp.ts",
+    "./plugin-stamp/contract": "./src/plugin-stamp.contract.ts",
     "./plugin-view-manager": "./src/plugin-view-manager.ts",
+    "./plugin-view-manager/contract": "./src/plugin-view-manager.contract.ts",
     "./web": "./src/web.ts",
+    "./engine/worker-source": {
+      "types": "./workers/embedpdf-worker.source.d.ts",
+      "default": "./workers/embedpdf-worker.source.js"
+    },
+    "./engine/workers/embedpdf-worker.js": "./workers/embedpdf-worker.js",
+    "./engine/workers/encoder-worker.js": "./workers/encoder-worker.js",
+    "./engine/workers/inline-transport.node.js": "./workers/inline-transport.node.js",
+    "./engine-runtime-wasm32": {
+      "types": "./runtime/embedpdf.d.ts",
+      "node": "./runtime/lib/embedpdf.node.js",
+      "default": "./runtime/lib/embedpdf.browser.js"
+    },
+    "./engine-runtime-wasm32/embedpdf.wasm": "./runtime/lib/embedpdf.wasm",
+    "./engine-runtime-wasm32/wasm-url": {
+      "types": "./runtime/wasm-url.d.ts",
+      "default": "./runtime/wasm-url.js"
+    },
+    "./engine-runtime-wasm32/wasm-inline": {
+      "types": "./runtime/wasm-inline.d.ts",
+      "default": "./runtime/lib/wasm-inline.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
     "dist",
+    "workers",
+    "runtime",
+    "quickjs-variant",
     "README.md",
     "LICENSE"
   ],
   "scripts": {
-    "build": "epdf-build",
-    "clean": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\"",
+    "build": "node scripts/build.mjs",
+    "clean": "node -e \"for (const d of ['dist','workers','runtime','quickjs-variant']) fs.rmSync(d,{recursive:true,force:true})\"",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
+    "@jitl/quickjs-singlefile-browser-release-sync": "0.31.0",
+    "@jitl/quickjs-wasmfile-release-sync": "0.31.0",
+    "asn1js": "^4.0.0",
+    "bidi-js": "1.1.0",
+    "pkijs": "^4.0.1",
+    "quickjs-emscripten-core": "0.31.0",
+    "zod": "^4.6.6"
+  },
+  "devDependencies": {
     "@bm-pdf-view/core": "workspace:*",
     "@bm-pdf-view/core-acrojs": "workspace:*",
     "@bm-pdf-view/core-annotation": "workspace:*",
@@ -68,8 +157,14 @@
     "@bm-pdf-view/core-stage": "workspace:*",
     "@bm-pdf-view/core-text": "workspace:*",
     "@bm-pdf-view/core-ui": "workspace:*",
+    "@bm-pdf-view/default-fallback-fonts": "workspace:*",
+    "@bm-pdf-view/default-signature-fonts": "workspace:*",
+    "@bm-pdf-view/default-stamps": "workspace:*",
     "@bm-pdf-view/engine": "workspace:*",
     "@bm-pdf-view/engine-core": "workspace:*",
+    "@bm-pdf-view/engine-runtime": "workspace:*",
+    "@bm-pdf-view/engine-runtime-wasm32": "workspace:*",
+    "@bm-pdf-view/engine-services": "workspace:*",
     "@bm-pdf-view/plugin-actions": "workspace:*",
     "@bm-pdf-view/plugin-annotation": "workspace:*",
     "@bm-pdf-view/plugin-attachment": "workspace:*",
@@ -93,10 +188,8 @@
     "@bm-pdf-view/plugin-stage": "workspace:*",
     "@bm-pdf-view/plugin-stamp": "workspace:*",
     "@bm-pdf-view/plugin-view-manager": "workspace:*",
-    "@bm-pdf-view/web": "workspace:*"
-  },
-  "devDependencies": {
     "@bm-pdf-view/tooling-build": "workspace:*",
+    "@bm-pdf-view/web": "workspace:*",
     "typescript": "catalog:"
   },
   "license": "Apache-2.0",
@@ -119,45 +212,439 @@
   "publishConfig": {
     "access": "public",
     "exports": {
-      ".": "./dist/index.js",
-      "./core": "./dist/core.js",
-      "./core-acrojs": "./dist/core-acrojs.js",
-      "./core-annotation": "./dist/core-annotation.js",
-      "./core-fonts": "./dist/core-fonts.js",
-      "./core-form": "./dist/core-form.js",
-      "./core-geometry": "./dist/core-geometry.js",
-      "./core-js-sandbox": "./dist/core-js-sandbox.js",
-      "./core-signature": "./dist/core-signature.js",
-      "./core-stage": "./dist/core-stage.js",
-      "./core-text": "./dist/core-text.js",
-      "./core-ui": "./dist/core-ui.js",
-      "./engine": "./dist/engine.js",
-      "./engine-core": "./dist/engine-core.js",
-      "./plugin-actions": "./dist/plugin-actions.js",
-      "./plugin-annotation": "./dist/plugin-annotation.js",
-      "./plugin-attachment": "./dist/plugin-attachment.js",
-      "./plugin-commands": "./dist/plugin-commands.js",
-      "./plugin-fonts": "./dist/plugin-fonts.js",
-      "./plugin-form": "./dist/plugin-form.js",
-      "./plugin-history": "./dist/plugin-history.js",
-      "./plugin-i18n": "./dist/plugin-i18n.js",
-      "./plugin-interaction": "./dist/plugin-interaction.js",
-      "./plugin-link": "./dist/plugin-link.js",
-      "./plugin-measurement": "./dist/plugin-measurement.js",
-      "./plugin-metadata": "./dist/plugin-metadata.js",
-      "./plugin-outline": "./dist/plugin-outline.js",
-      "./plugin-page-edit": "./dist/plugin-page-edit.js",
-      "./plugin-redaction": "./dist/plugin-redaction.js",
-      "./plugin-render": "./dist/plugin-render.js",
-      "./plugin-search": "./dist/plugin-search.js",
-      "./plugin-selection": "./dist/plugin-selection.js",
-      "./plugin-shell": "./dist/plugin-shell.js",
-      "./plugin-signature": "./dist/plugin-signature.js",
-      "./plugin-stage": "./dist/plugin-stage.js",
-      "./plugin-stamp": "./dist/plugin-stamp.js",
-      "./plugin-view-manager": "./dist/plugin-view-manager.js",
-      "./web": "./dist/web.js",
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./core": {
+        "types": "./dist/core.d.ts",
+        "default": "./dist/core.js"
+      },
+      "./core-acrojs": {
+        "types": "./dist/core-acrojs.d.ts",
+        "default": "./dist/core-acrojs.js"
+      },
+      "./core-annotation": {
+        "types": "./dist/core-annotation.d.ts",
+        "default": "./dist/core-annotation.js"
+      },
+      "./core-fonts": {
+        "types": "./dist/core-fonts.d.ts",
+        "default": "./dist/core-fonts.js"
+      },
+      "./core-form": {
+        "types": "./dist/core-form.d.ts",
+        "default": "./dist/core-form.js"
+      },
+      "./core-geometry": {
+        "types": "./dist/core-geometry.d.ts",
+        "default": "./dist/core-geometry.js"
+      },
+      "./core-js-sandbox": {
+        "types": "./dist/core-js-sandbox.d.ts",
+        "default": "./dist/core-js-sandbox.js"
+      },
+      "./core-signature": {
+        "types": "./dist/core-signature.d.ts",
+        "default": "./dist/core-signature.js"
+      },
+      "./core-signature/server": {
+        "types": "./dist/core-signature.server.d.ts",
+        "default": "./dist/core-signature.server.js"
+      },
+      "./core-stage": {
+        "types": "./dist/core-stage.d.ts",
+        "default": "./dist/core-stage.js"
+      },
+      "./core-text": {
+        "types": "./dist/core-text.d.ts",
+        "default": "./dist/core-text.js"
+      },
+      "./core-ui": {
+        "types": "./dist/core-ui.d.ts",
+        "default": "./dist/core-ui.js"
+      },
+      "./core/commands": {
+        "types": "./dist/core.commands.d.ts",
+        "default": "./dist/core.commands.js"
+      },
+      "./core/testing": {
+        "types": "./dist/core.testing.d.ts",
+        "default": "./dist/core.testing.js"
+      },
+      "./default-fallback-fonts/library": {
+        "types": "./dist/default-fallback-fonts.library.d.ts",
+        "default": "./dist/default-fallback-fonts.library.js"
+      },
+      "./default-signature-fonts/library": {
+        "types": "./dist/default-signature-fonts.library.d.ts",
+        "default": "./dist/default-signature-fonts.library.js"
+      },
+      "./default-stamps/library": {
+        "types": "./dist/default-stamps.library.d.ts",
+        "default": "./dist/default-stamps.library.js"
+      },
+      "./engine": {
+        "es2020": "./dist/engine.portable.js",
+        "types": "./dist/engine.d.ts",
+        "default": "./dist/engine.js"
+      },
+      "./engine-core": {
+        "types": "./dist/engine-core.d.ts",
+        "default": "./dist/engine-core.js"
+      },
+      "./engine-core/conformance": {
+        "types": "./dist/engine-core.conformance.d.ts",
+        "default": "./dist/engine-core.conformance.js"
+      },
+      "./engine-core/public": {
+        "types": "./dist/engine-core.public.d.ts",
+        "default": "./dist/engine-core.public.js"
+      },
+      "./engine-core/runtime": {
+        "types": "./dist/engine-core.runtime.d.ts",
+        "default": "./dist/engine-core.runtime.js"
+      },
+      "./engine-core/validation": {
+        "types": "./dist/engine-core.validation.d.ts",
+        "default": "./dist/engine-core.validation.js"
+      },
+      "./engine-core/wire": {
+        "types": "./dist/engine-core.wire.d.ts",
+        "default": "./dist/engine-core.wire.js"
+      },
+      "./engine-runtime": {
+        "types": "./dist/engine-runtime.d.ts",
+        "default": "./dist/engine-runtime.js"
+      },
+      "./engine-runtime/build-id": {
+        "types": "./dist/engine-runtime.build-id.d.ts",
+        "default": "./dist/engine-runtime.build-id.js"
+      },
+      "./engine-services": {
+        "types": "./dist/engine-services.d.ts",
+        "default": "./dist/engine-services.js"
+      },
+      "./engine/portable": {
+        "types": "./dist/engine.portable.d.ts",
+        "default": "./dist/engine.portable.js"
+      },
+      "./plugin-actions": {
+        "types": "./dist/plugin-actions.d.ts",
+        "default": "./dist/plugin-actions.js"
+      },
+      "./plugin-actions/contract": {
+        "types": "./dist/plugin-actions.contract.d.ts",
+        "default": "./dist/plugin-actions.contract.js"
+      },
+      "./plugin-actions/contract/host": {
+        "types": "./dist/plugin-actions.contract.host.d.ts",
+        "default": "./dist/plugin-actions.contract.host.js"
+      },
+      "./plugin-annotation": {
+        "types": "./dist/plugin-annotation.d.ts",
+        "default": "./dist/plugin-annotation.js"
+      },
+      "./plugin-annotation/authoring": {
+        "types": "./dist/plugin-annotation.authoring.d.ts",
+        "default": "./dist/plugin-annotation.authoring.js"
+      },
+      "./plugin-annotation/commands": {
+        "types": "./dist/plugin-annotation.commands.d.ts",
+        "default": "./dist/plugin-annotation.commands.js"
+      },
+      "./plugin-annotation/contract": {
+        "types": "./dist/plugin-annotation.contract.d.ts",
+        "default": "./dist/plugin-annotation.contract.js"
+      },
+      "./plugin-annotation/contract/host": {
+        "types": "./dist/plugin-annotation.contract.host.d.ts",
+        "default": "./dist/plugin-annotation.contract.host.js"
+      },
+      "./plugin-attachment": {
+        "types": "./dist/plugin-attachment.d.ts",
+        "default": "./dist/plugin-attachment.js"
+      },
+      "./plugin-attachment/contract": {
+        "types": "./dist/plugin-attachment.contract.d.ts",
+        "default": "./dist/plugin-attachment.contract.js"
+      },
+      "./plugin-commands": {
+        "types": "./dist/plugin-commands.d.ts",
+        "default": "./dist/plugin-commands.js"
+      },
+      "./plugin-commands/contract": {
+        "types": "./dist/plugin-commands.contract.d.ts",
+        "default": "./dist/plugin-commands.contract.js"
+      },
+      "./plugin-commands/contract/host": {
+        "types": "./dist/plugin-commands.contract.host.d.ts",
+        "default": "./dist/plugin-commands.contract.host.js"
+      },
+      "./plugin-commands/standard": {
+        "types": "./dist/plugin-commands.standard.d.ts",
+        "default": "./dist/plugin-commands.standard.js"
+      },
+      "./plugin-fonts": {
+        "types": "./dist/plugin-fonts.d.ts",
+        "default": "./dist/plugin-fonts.js"
+      },
+      "./plugin-fonts/contract": {
+        "types": "./dist/plugin-fonts.contract.d.ts",
+        "default": "./dist/plugin-fonts.contract.js"
+      },
+      "./plugin-form": {
+        "types": "./dist/plugin-form.d.ts",
+        "default": "./dist/plugin-form.js"
+      },
+      "./plugin-form/contract": {
+        "types": "./dist/plugin-form.contract.d.ts",
+        "default": "./dist/plugin-form.contract.js"
+      },
+      "./plugin-form/contract/host": {
+        "types": "./dist/plugin-form.contract.host.d.ts",
+        "default": "./dist/plugin-form.contract.host.js"
+      },
+      "./plugin-form/scripting": {
+        "types": "./dist/plugin-form.scripting.d.ts",
+        "default": "./dist/plugin-form.scripting.js"
+      },
+      "./plugin-history": {
+        "types": "./dist/plugin-history.d.ts",
+        "default": "./dist/plugin-history.js"
+      },
+      "./plugin-history/commands": {
+        "types": "./dist/plugin-history.commands.d.ts",
+        "default": "./dist/plugin-history.commands.js"
+      },
+      "./plugin-history/contract": {
+        "types": "./dist/plugin-history.contract.d.ts",
+        "default": "./dist/plugin-history.contract.js"
+      },
+      "./plugin-i18n": {
+        "types": "./dist/plugin-i18n.d.ts",
+        "default": "./dist/plugin-i18n.js"
+      },
+      "./plugin-i18n/contract": {
+        "types": "./dist/plugin-i18n.contract.d.ts",
+        "default": "./dist/plugin-i18n.contract.js"
+      },
+      "./plugin-interaction": {
+        "types": "./dist/plugin-interaction.d.ts",
+        "default": "./dist/plugin-interaction.js"
+      },
+      "./plugin-interaction/commands": {
+        "types": "./dist/plugin-interaction.commands.d.ts",
+        "default": "./dist/plugin-interaction.commands.js"
+      },
+      "./plugin-interaction/contract": {
+        "types": "./dist/plugin-interaction.contract.d.ts",
+        "default": "./dist/plugin-interaction.contract.js"
+      },
+      "./plugin-interaction/contract/host": {
+        "types": "./dist/plugin-interaction.contract.host.d.ts",
+        "default": "./dist/plugin-interaction.contract.host.js"
+      },
+      "./plugin-link": {
+        "types": "./dist/plugin-link.d.ts",
+        "default": "./dist/plugin-link.js"
+      },
+      "./plugin-link/contract": {
+        "types": "./dist/plugin-link.contract.d.ts",
+        "default": "./dist/plugin-link.contract.js"
+      },
+      "./plugin-link/contract/host": {
+        "types": "./dist/plugin-link.contract.host.d.ts",
+        "default": "./dist/plugin-link.contract.host.js"
+      },
+      "./plugin-measurement": {
+        "types": "./dist/plugin-measurement.d.ts",
+        "default": "./dist/plugin-measurement.js"
+      },
+      "./plugin-measurement/contract": {
+        "types": "./dist/plugin-measurement.contract.d.ts",
+        "default": "./dist/plugin-measurement.contract.js"
+      },
+      "./plugin-metadata": {
+        "types": "./dist/plugin-metadata.d.ts",
+        "default": "./dist/plugin-metadata.js"
+      },
+      "./plugin-metadata/contract": {
+        "types": "./dist/plugin-metadata.contract.d.ts",
+        "default": "./dist/plugin-metadata.contract.js"
+      },
+      "./plugin-outline": {
+        "types": "./dist/plugin-outline.d.ts",
+        "default": "./dist/plugin-outline.js"
+      },
+      "./plugin-outline/contract": {
+        "types": "./dist/plugin-outline.contract.d.ts",
+        "default": "./dist/plugin-outline.contract.js"
+      },
+      "./plugin-page-edit": {
+        "types": "./dist/plugin-page-edit.d.ts",
+        "default": "./dist/plugin-page-edit.js"
+      },
+      "./plugin-page-edit/contract": {
+        "types": "./dist/plugin-page-edit.contract.d.ts",
+        "default": "./dist/plugin-page-edit.contract.js"
+      },
+      "./plugin-redaction": {
+        "types": "./dist/plugin-redaction.d.ts",
+        "default": "./dist/plugin-redaction.js"
+      },
+      "./plugin-redaction/contract": {
+        "types": "./dist/plugin-redaction.contract.d.ts",
+        "default": "./dist/plugin-redaction.contract.js"
+      },
+      "./plugin-render": {
+        "types": "./dist/plugin-render.d.ts",
+        "default": "./dist/plugin-render.js"
+      },
+      "./plugin-render/commands": {
+        "types": "./dist/plugin-render.commands.d.ts",
+        "default": "./dist/plugin-render.commands.js"
+      },
+      "./plugin-render/contract": {
+        "types": "./dist/plugin-render.contract.d.ts",
+        "default": "./dist/plugin-render.contract.js"
+      },
+      "./plugin-render/contract/host": {
+        "types": "./dist/plugin-render.contract.host.d.ts",
+        "default": "./dist/plugin-render.contract.host.js"
+      },
+      "./plugin-search": {
+        "types": "./dist/plugin-search.d.ts",
+        "default": "./dist/plugin-search.js"
+      },
+      "./plugin-search/contract": {
+        "types": "./dist/plugin-search.contract.d.ts",
+        "default": "./dist/plugin-search.contract.js"
+      },
+      "./plugin-selection": {
+        "types": "./dist/plugin-selection.d.ts",
+        "default": "./dist/plugin-selection.js"
+      },
+      "./plugin-selection/commands": {
+        "types": "./dist/plugin-selection.commands.d.ts",
+        "default": "./dist/plugin-selection.commands.js"
+      },
+      "./plugin-selection/contract": {
+        "types": "./dist/plugin-selection.contract.d.ts",
+        "default": "./dist/plugin-selection.contract.js"
+      },
+      "./plugin-selection/contract/host": {
+        "types": "./dist/plugin-selection.contract.host.d.ts",
+        "default": "./dist/plugin-selection.contract.host.js"
+      },
+      "./plugin-shell": {
+        "types": "./dist/plugin-shell.d.ts",
+        "default": "./dist/plugin-shell.js"
+      },
+      "./plugin-shell/contract": {
+        "types": "./dist/plugin-shell.contract.d.ts",
+        "default": "./dist/plugin-shell.contract.js"
+      },
+      "./plugin-signature": {
+        "types": "./dist/plugin-signature.d.ts",
+        "default": "./dist/plugin-signature.js"
+      },
+      "./plugin-signature/contract": {
+        "types": "./dist/plugin-signature.contract.d.ts",
+        "default": "./dist/plugin-signature.contract.js"
+      },
+      "./plugin-stage": {
+        "types": "./dist/plugin-stage.d.ts",
+        "default": "./dist/plugin-stage.js"
+      },
+      "./plugin-stage/commands": {
+        "types": "./dist/plugin-stage.commands.d.ts",
+        "default": "./dist/plugin-stage.commands.js"
+      },
+      "./plugin-stage/contract": {
+        "types": "./dist/plugin-stage.contract.d.ts",
+        "default": "./dist/plugin-stage.contract.js"
+      },
+      "./plugin-stage/contract/host": {
+        "types": "./dist/plugin-stage.contract.host.d.ts",
+        "default": "./dist/plugin-stage.contract.host.js"
+      },
+      "./plugin-stamp": {
+        "types": "./dist/plugin-stamp.d.ts",
+        "default": "./dist/plugin-stamp.js"
+      },
+      "./plugin-stamp/contract": {
+        "types": "./dist/plugin-stamp.contract.d.ts",
+        "default": "./dist/plugin-stamp.contract.js"
+      },
+      "./plugin-view-manager": {
+        "types": "./dist/plugin-view-manager.d.ts",
+        "default": "./dist/plugin-view-manager.js"
+      },
+      "./plugin-view-manager/contract": {
+        "types": "./dist/plugin-view-manager.contract.d.ts",
+        "default": "./dist/plugin-view-manager.contract.js"
+      },
+      "./web": {
+        "types": "./dist/web.d.ts",
+        "default": "./dist/web.js"
+      },
+      "./engine/worker-source": {
+        "types": "./workers/embedpdf-worker.source.d.ts",
+        "default": "./workers/embedpdf-worker.source.js"
+      },
+      "./engine/workers/embedpdf-worker.js": "./workers/embedpdf-worker.js",
+      "./engine/workers/encoder-worker.js": "./workers/encoder-worker.js",
+      "./engine/workers/inline-transport.node.js": "./workers/inline-transport.node.js",
+      "./engine-runtime-wasm32": {
+        "types": "./runtime/embedpdf.d.ts",
+        "node": "./runtime/lib/embedpdf.node.js",
+        "default": "./runtime/lib/embedpdf.browser.js"
+      },
+      "./engine-runtime-wasm32/embedpdf.wasm": "./runtime/lib/embedpdf.wasm",
+      "./engine-runtime-wasm32/wasm-url": {
+        "types": "./runtime/wasm-url.d.ts",
+        "default": "./runtime/wasm-url.js"
+      },
+      "./engine-runtime-wasm32/wasm-inline": {
+        "types": "./runtime/wasm-inline.d.ts",
+        "default": "./runtime/lib/wasm-inline.js"
+      },
       "./package.json": "./package.json"
+    }
+  },
+  "imports": {
+    "#inline-transport": {
+      "node": "./workers/inline-transport.node.js",
+      "browser": "./workers/inline-transport.js",
+      "default": "./workers/inline-transport.node.js"
+    },
+    "#dev-wasm": {
+      "types": "./workers/dev-wasm.d.ts",
+      "development": "./workers/dev-wasm.js",
+      "default": "./workers/dev-wasm.none.js"
+    },
+    "#worker-source": {
+      "types": "./workers/embedpdf-worker.source.d.ts",
+      "default": "./workers/embedpdf-worker.source.js"
+    },
+    "#runtime": {
+      "types": "./runtime/embedpdf.d.ts",
+      "node": "./runtime/lib/embedpdf.node.js",
+      "default": "./runtime/lib/embedpdf.browser.js"
+    },
+    "#wasm-url": {
+      "types": "./runtime/wasm-url.d.ts",
+      "default": "./runtime/wasm-url.js"
+    },
+    "#wasm-inline": {
+      "types": "./runtime/wasm-inline.d.ts",
+      "default": "./runtime/lib/wasm-inline.js"
+    },
+    "#quickjs-variant": {
+      "types": "./quickjs-variant/index.d.ts",
+      "browser": "./quickjs-variant/browser.js",
+      "default": "./quickjs-variant/wasmfile.js"
     }
   }
 }

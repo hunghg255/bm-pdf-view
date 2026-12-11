@@ -1,7 +1,7 @@
 {
   "name": "@bm-pdf-view/plugin-history",
   "version": "0.1.0",
-  "private": false,
+  "private": true,
   "description": "Undo and redo per open document, built on the document's change queue: every change the viewer's plugins stage is a step, undone by reference while still pending.",
   "type": "module",
   "exports": {
@@ -11,7 +11,6 @@
     "./package.json": "./package.json"
   },
   "publishConfig": {
-    "access": "public",
     "main": "./dist/index.js",
     "module": "./dist/index.js",
     "types": "./dist/index.d.ts",
