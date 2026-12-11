@@ -11,6 +11,8 @@ removed; packages were renamed from @embedpdf/* to @bm-pdf-view/*; the build was
 moved to TypeScript 7, tsdown, Rolldown and Vite 8. Individual files keep their
 upstream notices.
 
-The PDF runtime (packages/engine/runtime/npm/wasm32/lib) is a prebuilt
-WebAssembly build of PDFium, taken from @embedpdf/engine-runtime-wasm32@3.6.0;
-its licenses are listed in packages/engine/runtime/npm/wasm32/NOTICE.md.
+The PDF runtime (packages/engine/runtime/npm/wasm32/lib) is a WebAssembly
+build of PDFium, built from the vendored EmbedPDF runtime fork in native/pdfium
+(the commit of @embedpdf/engine-runtime-wasm32@3.6.0) with the patches and
+scripts in native/pdfium/bm; its licenses are listed in
+packages/engine/runtime/npm/wasm32/NOTICE.md.

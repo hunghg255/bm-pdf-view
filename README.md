@@ -48,7 +48,7 @@ it bundles (`@bm-pdf-view/<name>[/<sub>]` is `bm-pdf-view/<name>[/<sub>]` on npm
 | `@bm-pdf-view/core`, `core-*`                | `packages/core/*`          | Framework-free kernel and domain models (annotations, forms, text) | in `bm-pdf-view` |
 | `@bm-pdf-view/plugin-*`                      | `packages/plugins/*`       | Plugins: stage, render, selection, search, annotation, form, ...   | in `bm-pdf-view` |
 | `@bm-pdf-view/engine`                        | `packages/engine/main`     | `localEngine()`: PDFium WebAssembly in a worker                    | in `bm-pdf-view` |
-| `@bm-pdf-view/engine-core`, `engine-*`       | `packages/engine/*`        | The engine contract, services and the prebuilt PDFium runtime      | in `bm-pdf-view` |
+| `@bm-pdf-view/engine-core`, `engine-*`       | `packages/engine/*`        | The engine contract, services and the PDFium runtime (native/pdfium) | in `bm-pdf-view` |
 | `@bm-pdf-view/web`                           | `packages/web`             | Browser helpers the UI shares: gestures, clipboard, printing       | in `bm-pdf-view` |
 | `@bm-pdf-view/default-*`                     | `packages/assets/*`        | Data: fallback fonts, signature fonts, stamps                      | in `bm-pdf-view` |
 | `@bm-pdf-view/react`                         | `packages/react`           | Headless React components and hooks: registry items `pdf-*`       | registry   |

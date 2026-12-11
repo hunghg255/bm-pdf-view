@@ -57,6 +57,10 @@ engine's worker and `embedpdf.wasm` ship in the package (`workers/`, `runtime/`)
 with `new URL(..., import.meta.url)`, which Vite, webpack 5, Rspack, Parcel and Turbopack turn
 into files of your build; in Node the engine runs PDFium in the calling thread.
 
+The WebAssembly runtime is an optimized build of PDFium (SIMD, built from `native/pdfium` in the
+repository). It needs WebAssembly SIMD: Chrome/Edge 91+, Firefox 89+, Safari 16.4+ (iOS 16.4+),
+Node 18+. Elsewhere the engine fails to start with an error that says so.
+
 ## Tiếng Việt
 
 `bm-pdf-view` là phần lõi (headless) của trình xem PDF: engine PDFium chạy bằng WebAssembly trong Web
@@ -70,6 +74,9 @@ Mỗi gói con là một subpath: `bm-pdf-view/engine` (`localEngine()`), `bm-pd
 `bm-pdf-view/plugin-<tên>` (một tính năng), `bm-pdf-view/web` (lớp DOM). Đây là gói npm duy nhất:
 các module `@bm-pdf-view/*` trong mã nguồn được đóng gói (bundle) vào nó, mỗi module một subpath
 (`@bm-pdf-view/plugin-render/contract` → `bm-pdf-view/plugin-render/contract`).
+
+Engine WebAssembly là bản PDFium tối ưu (SIMD), cần trình duyệt hỗ trợ WebAssembly SIMD: Chrome/Edge
+91+, Firefox 89+, Safari 16.4+ (iOS 16.4+), Node 18+.
 
 Giao diện React không phát hành trên npm mà cài bằng CLI của shadcn, mã nguồn được chép vào ứng dụng
 để bạn tự sửa:

@@ -29,6 +29,7 @@ export {
 import type { CreatePdfRuntimeOptions, PdfRuntimeModule } from './core/pdf-runtime-module';
 import type { RuntimeTarget } from './core/platform';
 import { createWasmRuntime } from './wasm/wasm-runtime';
+export { missingWasmFeatures } from './wasm/wasm-runtime';
 
 /** The runtime this package loads: always `wasm32` (there are no native builds). */
 export function resolveRuntimeTarget(): RuntimeTarget | null {

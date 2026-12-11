@@ -227,6 +227,10 @@ function fromJsArg(meta: PdfFunctionAbiSlot | undefined, value: unknown): unknow
 
 function toJsResult(meta: PdfFunctionAbiSlot | null, value: unknown): unknown {
   if (!meta) return undefined;
+  // A runtime linked with ASSERTIONS=0 hands cwrap's numeric fast path back
+  // (Emscripten skips the 'boolean' result conversion there): an FPDF_BOOL
+  // arrives as 0/1. Convert here, so every build gives a boolean.
+  if (meta.ts === 'boolean') return Boolean(value);
   if (meta.ts === 'Ptr' && typeof value === 'number') return toPtr(value);
   if (meta.ts === 'bigint' && typeof value === 'number') return BigInt(value);
   return value;
@@ -313,9 +317,44 @@ function buildEmscriptenOptions(opts: CreatePdfRuntimeOptions): Record<string, u
   return moduleOptions;
 }
 
+/**
+ * The wasm features the runtime is built with (see native/pdfium/bm): SIMD128,
+ * bulk memory and non-trapping float-to-int. Each probe is the smallest
+ * module that uses the feature (the wasm-feature-detect probes).
+ */
+const REQUIRED_WASM_FEATURES: ReadonlyArray<readonly [string, readonly number[]]> = [
+  ['SIMD128', [0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11]],
+  ['bulk memory', [0, 97, 115, 109, 1, 0, 0, 0, 1, 4, 1, 96, 0, 0, 3, 2, 1, 0, 5, 3, 1, 0, 1, 10, 14, 1, 12, 0, 65, 0, 65, 0, 65, 0, 252, 10, 0, 0, 11]],
+  ['non-trapping float-to-int', [0, 97, 115, 109, 1, 0, 0, 0, 1, 4, 1, 96, 0, 0, 3, 2, 1, 0, 10, 12, 1, 10, 0, 67, 0, 0, 0, 0, 252, 0, 26, 11]],
+];
+
+/** The wasm features this engine lacks, by name; empty when the runtime can load. */
+export function missingWasmFeatures(): string[] {
+  const wasm = (globalThis as { WebAssembly?: typeof WebAssembly }).WebAssembly;
+  if (!wasm || typeof wasm.validate !== 'function') return ['WebAssembly'];
+  return REQUIRED_WASM_FEATURES.filter(([, probe]) => !wasm.validate(new Uint8Array(probe))).map(
+    ([name]) => name,
+  );
+}
+
+/**
+ * Fail early, with a message that names the cause, where the runtime cannot
+ * compile: an old browser fails deep inside the module compile otherwise
+ * ("invalid value type 0x7b").
+ */
+function assertWasmFeatures(): void {
+  const missing = missingWasmFeatures();
+  if (missing.length === 0) return;
+  throw new Error(
+    `bm-pdf-view: this browser cannot run the PDF engine: its WebAssembly lacks ${missing.join(', ')}. ` +
+      'The engine needs Chrome/Edge 91+, Firefox 89+ or Safari 16.4+ (iOS 16.4+).',
+  );
+}
+
 export async function createWasmRuntime(
   opts: CreatePdfRuntimeOptions = {},
 ): Promise<PdfRuntimeModule> {
+  assertWasmFeatures();
   const wasmPackage = await import('@bm-pdf-view/engine-runtime-wasm32');
   const createModule = (wasmPackage.default ?? wasmPackage) as (
     opts?: Record<string, unknown>,

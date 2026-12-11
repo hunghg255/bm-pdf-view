@@ -2,8 +2,10 @@
 
 The engine's PDF runtime as WebAssembly, for browsers and Node.
 
-The files in `lib/` are prebuilt: taken unchanged from the upstream
-`@embedpdf/engine-runtime-wasm32@3.6.0` package (EmbedPDF, Apache-2.0).
+The files in `lib/` are built from the vendored PDFium in `native/pdfium`
+(EmbedPDF's fork, the 3.6.0 commit) with the optimized build in
+`native/pdfium/bm` (SIMD, `-O3`, faster scanned-image decoding). They need
+WebAssembly SIMD128: Chrome/Edge 91+, Firefox 89+, Safari 16.4+.
 `lib/wasm-inline.js` is generated from `lib/embedpdf.wasm` at build time by
 `../../build/generate-wasm-inline.mjs`.
 
