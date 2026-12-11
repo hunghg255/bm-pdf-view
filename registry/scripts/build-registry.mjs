@@ -331,7 +331,7 @@ for (const file of files.values()) {
         const hit = byAlias.get(bare) ?? byAlias.get(`${bare}/index`);
         if (hit) target = { file: hit, query };
         else if (!/^@\/lib\/utils$/.test(bare)) throw new Error(`${file.abs}: no registry file for ${value}`);
-      } else if (value.startsWith('@bm-pdf-view/') || value === 'bm-pdf-view') {
+      } else if (value.startsWith('@bm-pdf-view/') || packageOf(value) === 'bm-pdf-view') {
         const priv = resolvePrivate(value);
         if (priv) {
           target = priv;

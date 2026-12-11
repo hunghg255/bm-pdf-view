@@ -859,6 +859,58 @@
       ]
     },
     {
+      "name": "pdf-signature-banner",
+      "type": "registry:component",
+      "title": "PDF signature banner",
+      "description": "<PdfSignatureBanner>: \"This document has N digital signature(s)\" or \"No digital signatures\", with a button that jumps to each signature.",
+      "registryDependencies": [
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-utils.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/use-pdf-digital-signatures.json"
+      ],
+      "files": [
+        {
+          "path": "build/components/bm-pdf-view/ui/signature-banner.tsx",
+          "type": "registry:component",
+          "target": "components/bm-pdf-view/ui/signature-banner.tsx"
+        }
+      ]
+    },
+    {
+      "name": "pdf-signature-list",
+      "type": "registry:component",
+      "title": "PDF signature list",
+      "description": "<PdfSignatureList>: every signature field (visible, invisible, unsigned) with signer, time and page, for a sidebar; a click scrolls to it.",
+      "registryDependencies": [
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-utils.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/use-pdf-digital-signatures.json"
+      ],
+      "files": [
+        {
+          "path": "build/components/bm-pdf-view/ui/signature-list.tsx",
+          "type": "registry:component",
+          "target": "components/bm-pdf-view/ui/signature-list.tsx"
+        }
+      ]
+    },
+    {
+      "name": "pdf-signature-overlay",
+      "type": "registry:component",
+      "title": "PDF signature overlay",
+      "description": "<PdfSignatureOverlay>: a page layer that frames each signed, visible digital signature with a \"✓ Digital signature\" badge and a details popover (signer, time, reason). Pictures of signatures get nothing. Put it in <PdfPages layers>.",
+      "registryDependencies": [
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-provider.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-utils.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/use-pdf-digital-signatures.json"
+      ],
+      "files": [
+        {
+          "path": "build/components/bm-pdf-view/ui/signature-overlay.tsx",
+          "type": "registry:component",
+          "target": "components/bm-pdf-view/ui/signature-overlay.tsx"
+        }
+      ]
+    },
+    {
       "name": "pdf-stage",
       "type": "registry:component",
       "title": "PDF stage",
@@ -1908,6 +1960,31 @@
           "path": "build/hooks/bm-pdf-view/use-fullscreen.ts",
           "type": "registry:hook",
           "target": "hooks/bm-pdf-view/use-fullscreen.ts"
+        }
+      ]
+    },
+    {
+      "name": "use-pdf-digital-signatures",
+      "type": "registry:hook",
+      "title": "usePdfDigitalSignatures",
+      "description": "Digital signatures of the document (signature fields with a CMS signature, never pictures of signatures): page, rect, visible, signed, signer, time, reason, location, and with checkIntegrity whether the document changed after each one. Offline, no trust store. Add digitalSignaturesPlugin() to the plugins.",
+      "dependencies": [
+        "bm-pdf-view@^0.1.0"
+      ],
+      "registryDependencies": [
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-provider.json",
+        "https://hunghg255.github.io/bm-pdf-view/r/pdf-stage.json"
+      ],
+      "files": [
+        {
+          "path": "build/hooks/bm-pdf-view/use-pdf-digital-signatures.ts",
+          "type": "registry:hook",
+          "target": "hooks/bm-pdf-view/use-pdf-digital-signatures.ts"
+        },
+        {
+          "path": "build/lib/bm-pdf-view/digital-signatures.ts",
+          "type": "registry:lib",
+          "target": "lib/bm-pdf-view/digital-signatures.ts"
         }
       ]
     },

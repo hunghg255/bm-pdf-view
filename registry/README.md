@@ -64,6 +64,7 @@ export function Report() {
 | Forms | `interactionPlugin()`, `formPlugin()` | `<FormLayer />` | — |
 | Print, download | (built in) | — | `pdf-print`, `pdf-download` |
 | Fullscreen | — | — | `pdf-fullscreen` |
+| Digital signatures (optional: real signatures vs pictures of them) | `digitalSignaturesPlugin()` | `<PdfSignatureOverlay />` | `pdf-signature-banner`, `pdf-signature-list` (hook: `use-pdf-digital-signatures`) |
 
 The plugins and layers come from the headless items (`pdf-stage`, `pdf-render`, `pdf-search`, ...): the
 React source of `@bm-pdf-view/react`, one item per feature. The behavior lives in hooks
@@ -120,6 +121,9 @@ registry dependencies are added with the item.
 | `pdf-shell` | component | Panels, surfaces and focus: useShell(), useSurface(). | `@bm-pdf-view/core` `@bm-pdf-view/plugin-shell` `@bm-pdf-view/web` | `pdf-provider` |
 | `pdf-sidebar` | component | &lt;PdfSidebar&gt;: a side panel (left or right) with an optional header, for thumbnails, bookmarks or results. | — | `pdf-utils` |
 | `pdf-signature` | component | useSignature() and the signer ports (personalSigner, webCryptoSigner, ...). | `@bm-pdf-view/core` `@bm-pdf-view/plugin-signature` | `pdf-provider` `pdf-stamp` |
+| `pdf-signature-banner` | component | &lt;PdfSignatureBanner&gt;: "This document has N digital signature(s)" or "No digital signatures", with a button that jumps to each signature. | — | `pdf-utils` `use-pdf-digital-signatures` |
+| `pdf-signature-list` | component | &lt;PdfSignatureList&gt;: every signature field (visible, invisible, unsigned) with signer, time and page, for a sidebar; a click scrolls to it. | — | `pdf-utils` `use-pdf-digital-signatures` |
+| `pdf-signature-overlay` | component | &lt;PdfSignatureOverlay&gt;: a page layer that frames each signed, visible digital signature with a "✓ Digital signature" badge and a details popover (signer, time, reason). Pictures of signatures get nothing. Put it in &lt;PdfPages layers&gt;. | — | `pdf-provider` `pdf-utils` `use-pdf-digital-signatures` |
 | `pdf-stage` | component | &lt;Stage&gt;: the virtualized, scrolling page view (the scroller), with zoom, page navigation and rotation in useStage()/useStageState(), and &lt;Scrollbar&gt;. | `@bm-pdf-view/core` `@bm-pdf-view/core-geometry` `@bm-pdf-view/plugin-interaction` `@bm-pdf-view/plugin-stage` `@bm-pdf-view/web` | `pdf-anchored` `pdf-layer-utils` `pdf-provider` `pdf-stage-scope` |
 | `pdf-stage-scope` | component | Internal: binds a subtree to a Stage lens (used by stage, selection, link). | `@bm-pdf-view/core` `@bm-pdf-view/plugin-stage` | — |
 | `pdf-stamp` | component | Stamps: useStamp(), useStampLibraries(), useStampAssets(). | `@bm-pdf-view/core` `@bm-pdf-view/plugin-stamp` `@bm-pdf-view/web` | `pdf-provider` |
@@ -135,6 +139,7 @@ registry dependencies are added with the item.
 | `pdf-viewer-minimal` | block | Block: pages + zoom + page navigation, composed from the granular items. | — | `pdf-document` `pdf-page-navigation` `pdf-pages` `pdf-render` `pdf-stage` `pdf-toolbar` `pdf-utils` `pdf-zoom-controls` |
 | `pdf-zoom-controls` | component | &lt;PdfZoomControls&gt;: − 100 % +, fit width, fit page. | `lucide-react` | `pdf-toolbar` `pdf-utils` `use-pdf-zoom` |
 | `use-fullscreen` | hook | Fullscreen for one element: isFullscreen and toggle(). | — | — |
+| `use-pdf-digital-signatures` | hook | Digital signatures of the document (signature fields with a CMS signature, never pictures of signatures): page, rect, visible, signed, signer, time, reason, location, and with checkIntegrity whether the document changed after each one. Offline, no trust store. Add digitalSignaturesPlugin() to the plugins. | `bm-pdf-view` | `pdf-provider` `pdf-stage` |
 | `use-pdf-document-actions` | hook | download() and print() of the open document, with a busy state. | — | `pdf-provider` |
 | `use-pdf-outline` | hook | Bookmarks as tree rows, toggle and open. | — | `pdf-outline` |
 | `use-pdf-page-navigation` | hook | The current page (from 1), the page count, previous/next/first/last and goTo(page). | — | `pdf-stage` |
