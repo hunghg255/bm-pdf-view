@@ -1,0 +1,5 @@
+.gclient*
+.gcs_entries
+.cipd/
+_bad_scm/
+__pycache__/
