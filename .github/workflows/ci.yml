@@ -1,0 +1,93 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # Build, static checks, the npm package as a consumer installs it, the browser smoke test and
+  # the shadcn registry.
+  check:
+    name: Build and check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+
+      - name: Build
+        run: pnpm build
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Plugin boundaries
+        run: pnpm check:plugin-boundaries
+
+      - name: bm-pdf-view entries are up to date
+        run: node packages/bm-pdf-view/scripts/entries.mjs --check
+
+      - name: npm package (packed, installed alone, imported, typechecked, renders in Node)
+        run: pnpm check:package
+
+      - name: Publish dry run (exactly one package)
+        run: |
+          pnpm -r publish --dry-run --no-git-checks 2>&1 | tee publish.log
+          count=$(grep -c '^npm notice name:' publish.log || true)
+          test "$count" = 1 || { echo "expected 1 package, npm would get $count"; exit 1; }
+
+      - name: Install Chromium
+        run: pnpm --filter @bm-pdf-view/viewer exec playwright-core install --with-deps chromium
+
+      - name: Smoke test (examples/viewer-react in headless Chromium)
+        run: pnpm smoke
+        env:
+          SMOKE_SCREENSHOT: ${{ runner.temp }}/smoke.png
+
+      - name: Registry tests
+        run: pnpm test:registry
+
+      - name: Registry build
+        run: pnpm registry:build
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-screenshot
+          path: ${{ runner.temp }}/smoke.png
+          if-no-files-found: ignore
+
+  test-libs:
+    name: Tests (libraries, React, viewer)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - name: Build
+        run: pnpm build
+      - name: Install Chromium
+        run: pnpm --filter @bm-pdf-view/viewer exec playwright-core install --with-deps chromium
+      - name: Test
+        run: pnpm test:libs
+
+  test-engine:
+    name: Tests (engine)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - name: Build
+        run: pnpm build
+      - name: Test
+        run: pnpm test:engine

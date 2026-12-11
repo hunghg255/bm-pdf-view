@@ -1,0 +1,35 @@
+name: Setup
+description: pnpm, Node 22 (pnpm store cached), dependencies from the lockfile, and the test fixtures (cached on scripts/fixtures.json).
+
+inputs:
+  fixtures:
+    description: Fetch the test fixtures (pnpm fixtures).
+    default: 'true'
+
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@v4
+
+    - uses: actions/setup-node@v4
+      with:
+        node-version-file: .nvmrc
+        cache: pnpm
+
+    - name: Install
+      shell: bash
+      run: pnpm install --frozen-lockfile
+
+    - name: Cache fixtures
+      if: inputs.fixtures == 'true'
+      uses: actions/cache@v4
+      with:
+        path: ${{ runner.temp }}/bm-pdf-view-fixtures
+        key: fixtures-${{ hashFiles('scripts/fixtures.json') }}
+
+    - name: Fixtures
+      if: inputs.fixtures == 'true'
+      shell: bash
+      run: pnpm fixtures
+      env:
+        FIXTURES_CACHE: ${{ runner.temp }}/bm-pdf-view-fixtures
