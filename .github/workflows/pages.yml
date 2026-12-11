@@ -1,0 +1,77 @@
+# The documentation site, its playground and the shadcn registry, on GitHub Pages:
+#   https://hunghg255.github.io/bm-pdf-view/        the docs (VitePress, base /bm-pdf-view/)
+#   https://hunghg255.github.io/bm-pdf-view/r/      the registry (npx shadcn add .../r/<item>.json)
+# Needs Settings → Pages → Source: "GitHub Actions".
+name: Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/**'
+      - 'packages/**'
+      - 'registry/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deployment at a time; a newer push replaces a queued one, a running one finishes.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      # The playground bundles the viewer and the engine from their built dist.
+      - name: Build packages
+        run: pnpm build
+
+      # Registry links (registryDependencies) point at where the registry is hosted.
+      - name: Build the shadcn registry
+        run: pnpm registry:build
+        env:
+          REGISTRY_URL: https://hunghg255.github.io/bm-pdf-view/r
+
+      # vitepress build, then registry/public/r is copied to docs/.vitepress/dist/r.
+      - name: Build the docs
+        run: pnpm docs:build
+
+      - name: Check the registry is in the site
+        run: test -f docs/.vitepress/dist/r/pdf-viewer.json
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs/.vitepress/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
