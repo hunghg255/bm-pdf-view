@@ -1,0 +1,20 @@
+{
+  "name": "@bm-pdf-view/docs",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The bm-pdf-view documentation site (VitePress), with an in-browser playground and the hosted shadcn registry.",
+  "scripts": {
+    "docs:dev": "vitepress dev",
+    "docs:build": "vitepress build && node scripts/copy-registry.mjs",
+    "docs:preview": "vitepress preview"
+  },
+  "dependencies": {
+    "@bm-pdf-view/viewer": "workspace:*"
+  },
+  "devDependencies": {
+    "vitepress": "1.6.4",
+    "vue": "^3.5.0"
+  },
+  "license": "Apache-2.0"
+}

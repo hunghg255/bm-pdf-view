@@ -2,6 +2,7 @@ packages:
   - 'packages/**'
   - 'examples/*'
   - 'tooling/*'
+  - 'docs'
   - '!**/dist/**'
   - '!**/node_modules/**'
 
