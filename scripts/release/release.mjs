@@ -21,7 +21,7 @@ const root = resolve(fileURLToPath(import.meta.url), '../../..');
 const args = process.argv.slice(2);
 const dryRun = args.includes('--dry-run');
 const allowBranch = args.includes('--allow-branch');
-const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8' }).trim();
+const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const fail = (message) => {
   console.error(`release: ${message}`);
   process.exit(1);
