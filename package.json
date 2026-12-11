@@ -30,7 +30,9 @@
     "check:package": "node scripts/check-package.mjs",
     "docs:dev": "pnpm --filter @bm-pdf-view/docs docs:dev",
     "docs:build": "pnpm --filter @bm-pdf-view/docs docs:build",
-    "docs:preview": "pnpm --filter @bm-pdf-view/docs docs:preview"
+    "docs:preview": "pnpm --filter @bm-pdf-view/docs docs:preview",
+    "release": "node scripts/release/release.mjs",
+    "release:version": "node scripts/release/set-version.mjs"
   },
   "devDependencies": {
     "@types/node": "catalog:",
