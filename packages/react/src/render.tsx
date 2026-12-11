@@ -2,7 +2,7 @@
  * RenderLayer — the React view of @bm-pdf-view/plugin-render. The page raster
  * is one concern with two planes:
  *
- *   - the base plane: a whole-page <img> at the plugin's resolved render
+ *   - the base plane: a whole-page <canvas> at the plugin's resolved render
  *     points — the exact settled demand capped at the pixel budget on a
  *     continuous (local) engine, the advertised ladder on a lattice (cloud)
  *     deployment. Always present; the instant backdrop.
@@ -11,8 +11,9 @@
  *     the base may spend. A thumbnail-sized demand engages nothing — the
  *     arithmetic is the configuration.
  *
- * The layer is a dumb painter, deliberately thin: plain <img>s bound through
- * the shared browser adapter, with painted/unpainted reports around their
+ * The layer is a dumb painter, deliberately thin: plain <canvas>es that draw
+ * the engine's decoded bitmaps (or decode encoded pictures off the main
+ * thread), bound through the shared browser adapter, with painted/unpainted reports around their
  * visible lifetime. Every decision — strategy ∧ policy conformance, want
  * sets, level settling, retention, release — is plugin-render's; anything
  * mid-gesture simply CSS-scales until the plugin hands down new pixels.
@@ -42,14 +43,16 @@ import type {
 } from '@bm-pdf-view/plugin-render';
 import type { EventHook } from '@bm-pdf-view/core';
 import {
-  bindPaintedImage,
+  afterPresented,
+  bindPaintedCanvas,
+  drawBitmap,
   pageLayersOf,
+  pictureBitmap,
   partsDrawnTwice,
   pictureLayerOptionsOf,
   rectInPixels,
   SNAPSHOT_BOX_DASH,
   snapshotBoxPaint,
-  whenPresented,
   type PicturePartProps,
 } from '@bm-pdf-view/web';
 import { Anchored, type AnchoredPlacement } from './anchored';
@@ -188,8 +191,10 @@ function RasterLayer({
   const render = useCapability(RenderToken);
   // The same object until a setting it reads changes, so a settings change re-renders the layer.
   const settings = useSelector(RenderToken, (render) => render.getPaintSettings());
-  const ref = useRef<HTMLImageElement>(null);
+  const ref = useRef<HTMLCanvasElement>(null);
   const report = useRef<OpenPictureReport | null>(null);
+  /** Called when a picture is drawn: the open report waits for the next one, not what the canvas holds. */
+  const onDrawn = useRef<(() => void) | null>(null);
   const parts: PicturePartProps = { annotations, formFields };
   const painted = usePaintedParts(page.ref);
   const may = useSelector(RenderToken, (render) => render.getLayerRights());
@@ -218,11 +223,18 @@ function RasterLayer({
   useLayoutEffect(() => {
     const opened = render.reportPicture(page.view, page.ref);
     report.current = opened;
-    const stop = whenPresented(ref.current!, () => opened.shown());
+    let stop: (() => void) | undefined;
+    // Drawn below once its picture arrives; it says so after a frame presented it.
+    const drawn = () => {
+      onDrawn.current = null;
+      stop = afterPresented(() => opened.shown());
+    };
+    onDrawn.current = drawn;
     return () => {
-      stop();
+      stop?.();
       opened.close();
       if (report.current === opened) report.current = null;
+      if (onDrawn.current === drawn) onDrawn.current = null;
     };
   }, [render, page.view, page.ref]);
 
@@ -245,7 +257,6 @@ function RasterLayer({
     // render read the page's layers: the render it causes fetches instead.
     if (pageLayersOf(page.ref).painted() !== painted) return;
     const controller = new AbortController();
-    let revoke: (() => void) | undefined;
     (async () => {
       try {
         // The capability conforms this to the resolved render points and
@@ -259,16 +270,19 @@ function RasterLayer({
           view: page.view,
           signal: controller.signal,
         });
-        const obj = await image.objectUrl().abortWith(controller.signal);
-        if (controller.signal.aborted) {
-          obj.revoke();
-          return;
+        // Decoded already (the 'bitmap' format: made in the engine's worker),
+        // or decoded off the main thread from its bytes. The canvas keeps the
+        // old picture until the new one is drawn over it, in one task.
+        const { bitmap, owned } = await pictureBitmap(image, controller.signal);
+        const canvas = ref.current;
+        try {
+          if (controller.signal.aborted || !canvas) return;
+          drawBitmap(canvas, bitmap);
+          canvas.dataset.painted = 'true';
+          onDrawn.current?.();
+        } finally {
+          if (owned) bitmap.close();
         }
-        revoke = obj.revoke;
-        // Imperative src on a stable element: the browser keeps the old
-        // bitmap until the new one decodes, and nothing ever re-requests the
-        // old URL — so revoke-on-cleanup is safe here by construction.
-        if (ref.current) ref.current.src = obj.url;
       } catch (error) {
         // Aborted (camera moved / unmounted), or the render failed: the page can't show.
         if (!controller.signal.aborted) report.current?.failed(error);
@@ -276,7 +290,6 @@ function RasterLayer({
     })();
     return () => {
       controller.abort(PICTURE_LEFT);
-      revoke?.();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- sourceKey is the
     // render identity; scale/parts/epoch are folded into it upstream. `painted`
@@ -285,10 +298,13 @@ function RasterLayer({
 
   return (
     <>
-      <img
+      <canvas
         ref={ref}
-        alt=""
-        draggable={false}
+        // No size until the first picture is drawn: an empty canvas shows nothing.
+        width={0}
+        height={0}
+        data-painted="false"
+        aria-hidden
         style={{
           position: 'absolute',
           inset: 0,
@@ -304,7 +320,7 @@ function RasterLayer({
 
 /**
  * The sharp plane above the base — the plugin's retention-safe paint plan
- * as keyed <img>s. Each tile reports painted after its first presentation
+ * as keyed <canvas>es. Each tile reports painted after its first presentation
  * opportunity (and its inverse on unmount), so retained coarser generations
  * release only when their replacement is truly compositable.
  *
@@ -355,7 +371,7 @@ function TilePlane({ parts }: { parts: PicturePartProps }) {
         width: transform.contentWidth,
         height: transform.contentHeight,
         pointerEvents: 'none',
-        // Stacking contract: tile <img>s carry zIndex ranks (coarse under
+        // Stacking contract: tile canvases carry zIndex ranks (coarse under
         // fine) that exist only while generations are mixed — mid-zoom. This
         // container must be a stacking context so those ranks stay internal;
         // without it they join the Stage's context and paint above every
@@ -383,9 +399,9 @@ function TilePlane({ parts }: { parts: PicturePartProps }) {
   );
 }
 
-/** One tile: geometry plus the shared browser image binding. The binding
- *  hides the incomplete image, reports painted after its first presentation
- *  opportunity, and inverts that report when the element leaves the DOM. */
+/** One tile: geometry plus the shared browser canvas binding. The binding
+ *  hides the canvas until its picture is drawn, reports painted after its
+ *  first presentation opportunity, and inverts that report when it leaves. */
 function TileImg({
   source,
   view,
@@ -398,33 +414,37 @@ function TileImg({
   onPainted: () => void;
   onUnpainted: () => void;
 }) {
-  const ref = useRef<HTMLImageElement>(null);
+  const ref = useRef<HTMLCanvasElement>(null);
   useLayoutEffect(() => {
-    if (!ref.current) return;
-    return bindPaintedImage(ref.current, source.handle, { onPainted, onUnpainted });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the handle is
-    // the bitmap's identity; the report callbacks carry stable values.
-  }, [source.handle]);
-  return (
-    <img
-      ref={ref}
-      alt=""
-      draggable={false}
-      onLoad={(event) => {
-        // A raster whose intrinsic size disagrees with its rect would be
-        // silently stretched into place — the stale-handle bug class.
-        const naturalWidth = event.currentTarget.naturalWidth;
-        if (naturalWidth > 0 && !warnedTileSize) {
+    const canvas = ref.current;
+    if (!canvas) return;
+    return bindPaintedCanvas(canvas, source.handle, {
+      onPainted: () => {
+        // A raster whose size disagrees with its rect would be silently
+        // stretched into place — the stale-handle bug class.
+        if (canvas.width > 0 && !warnedTileSize) {
           const expected = Math.round(source.rect.width * source.scale);
-          if (Math.abs(naturalWidth - expected) > 1) {
+          if (Math.abs(canvas.width - expected) > 1) {
             warnedTileSize = true;
             console.warn(
-              `[render] tile bitmap ${naturalWidth}px wide does not match its rect ` +
+              `[render] tile bitmap ${canvas.width}px wide does not match its rect ` +
                 `(expected ~${expected}px) — stale raster identity? key=${source.key}`,
             );
           }
         }
-      }}
+        onPainted();
+      },
+      onUnpainted,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the handle is
+    // the bitmap's identity; the report callbacks carry stable values.
+  }, [source.handle]);
+  return (
+    <canvas
+      ref={ref}
+      width={0}
+      height={0}
+      aria-hidden
       style={{
         position: 'absolute',
         left: view.x,
@@ -432,6 +452,7 @@ function TileImg({
         width: view.width,
         height: view.height,
         zIndex: source.z,
+        pointerEvents: 'none',
       }}
     />
   );

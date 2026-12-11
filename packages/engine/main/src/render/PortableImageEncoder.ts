@@ -25,11 +25,12 @@ export class PortableImageEncoder implements LocalImageEncoder {
     const format = options.format ?? 'png';
     if (signal.aborted) throw new EngineError(EngineErrorCode.Aborted, 'image encoding aborted');
     const pixels = new Uint8Array(raster.data);
-    if (format === 'bmp') {
+    // 'bitmap' reaches an encoder only where no bitmap could be made: BMP is its fallback.
+    if (format === 'bmp' || format === 'bitmap') {
       return {
         width: raster.width,
         height: raster.height,
-        format,
+        format: 'bmp',
         mimeType: 'image/bmp',
         source: { kind: 'bytes', bytes: encodeBmp(pixels, raster.width, raster.height) },
       };

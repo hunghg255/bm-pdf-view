@@ -10,7 +10,19 @@ const root = path.resolve(here, '../..');
 export const UPSTREAM_ROOT =
   process.env.UPSTREAM_ROOT ?? '/tmp/claude-0/s/561415570617/scratchpad/upstream';
 
+// Extra builds to compare, as `name=dir,name=dir` (snapshots of packages/viewer/main/dist):
+// each is served at /<name>/ and benchmarked with `--impl <name>`.
+const extra = Object.fromEntries(
+  (process.env.BENCH_BUILDS ?? '')
+    .split(',')
+    .filter(Boolean)
+    .map((pair) => {
+      const [name, dir] = pair.split('=');
+      return [`/${name}/`, path.resolve(dir)];
+    }),
+);
 const mounts = {
+  ...extra,
   '/ours/': path.join(root, 'packages/viewer/main/dist'),
   '/upstream/': path.join(UPSTREAM_ROOT, 'packages/viewer/main/dist'),
   '/fixtures/': path.join(root, 'bench/out/fixtures'),

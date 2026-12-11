@@ -169,6 +169,8 @@ interface Entry {
  *  decoded-order estimate for URL handles, 1 when nothing is known. */
 function costOf(handle: PageImageHandle): number {
   if (handle.source?.kind === 'bytes') return handle.source.bytes.byteLength;
+  // A decoded picture holds its pixels, 4 bytes each, outside the JS heap.
+  if (handle.source?.kind === 'bitmap') return handle.width * handle.height * 4;
   if (handle.width !== undefined && handle.height !== undefined) {
     return handle.width * handle.height;
   }

@@ -8,7 +8,16 @@ import type { PageFlattenUsage } from '../mutation/PageFlattenResult';
 import type { Coordinates, PageCoordinates } from '../pageSpace/coordinates';
 import { AbortablePromise } from '../promise/AbortablePromise';
 
-export type PageRenderEncodedFormat = 'png' | 'webp' | 'bmp';
+/**
+ * - `'png'`, `'webp'`: encoded images.
+ * - `'bmp'`: uncompressed, the local fast path (no encode).
+ * - `'bitmap'`: no bytes at all — a decoded `ImageBitmap`, made by the local
+ *   engine's worker and transferred, to paint with `drawImage`: the main
+ *   thread never copies nor decodes the pixels. Local browser engines only;
+ *   where `createImageBitmap` is missing (Node) the result comes back as
+ *   `'bmp'` (its `format` says which).
+ */
+export type PageRenderEncodedFormat = 'png' | 'webp' | 'bmp' | 'bitmap';
 
 /**
  * Formats that are acceptable for cacheable cloud HTTP render endpoints.
@@ -287,6 +296,11 @@ export interface PageRaster {
   color: 'rgba8';
   premultipliedAlpha: false;
   data: ArrayBuffer;
+  /**
+   * The pixels decoded, when a browser worker answered a request for the
+   * `'bitmap'` format: `data` is empty then (the pixels are only here).
+   */
+  bitmap?: ImageBitmap;
 }
 
 export interface PageImageResult {
@@ -299,7 +313,11 @@ export interface PageImageResult {
   source: PageImageSource;
 }
 
-export type PageImageSource = { kind: 'bytes'; bytes: Uint8Array } | { kind: 'url'; url: string };
+export type PageImageSource =
+  | { kind: 'bytes'; bytes: Uint8Array }
+  | { kind: 'url'; url: string }
+  /** A decoded picture (format `'bitmap'`): draw it with `drawImage`; `blob()` encodes a PNG. */
+  | { kind: 'bitmap'; bitmap: ImageBitmap };
 
 export interface PageImageObjectUrl {
   url: string;

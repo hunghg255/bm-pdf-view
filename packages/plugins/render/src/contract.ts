@@ -49,7 +49,10 @@ export interface RenderSettings {
    * Encode format for both planes. `null` → engine default (png local, the
    * deployment's format on cloud). `'bmp'` is the local fast path — no
    * compression, no encoder-worker round trip; under a lattice it conforms
-   * to `policy.formats`.
+   * to `policy.formats`. `'bitmap'` goes further: the picture is decoded in
+   * the engine's worker and arrives as an `ImageBitmap` that the layers draw
+   * on a canvas, so no pixel is copied or decoded on the main thread (local
+   * browser engines; elsewhere it comes back as a BMP).
    */
   readonly format: RenderFormat | null;
   /** WebP quality from 0 (smallest) to 1 (best); PNG and BMP ignore it. `null` → the engine's. */

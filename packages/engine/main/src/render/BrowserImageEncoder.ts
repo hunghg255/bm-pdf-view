@@ -91,11 +91,12 @@ export class BrowserImageEncoder implements LocalImageEncoder {
     signal: AbortSignal,
   ): Promise<PageImageResult> {
     const format = options.format ?? 'png';
-    if (format === 'bmp') {
+    // 'bitmap' reaches an encoder only where no bitmap could be made: BMP is its fallback.
+    if (format === 'bmp' || format === 'bitmap') {
       return {
         width: raster.width,
         height: raster.height,
-        format,
+        format: 'bmp',
         mimeType: 'image/bmp',
         source: {
           kind: 'bytes',

@@ -130,8 +130,30 @@ export class LocalPageRenderService implements RawPageRenderService {
         // As in raw(): the listener would keep the raw pixels alive with the picture.
         signal.removeEventListener('abort', onAbort);
       }
-      if (signal.aborted)
+      if (signal.aborted) {
+        raster.bitmap?.close();
         throw new EngineError(EngineErrorCode.Aborted, 'page image render aborted');
+      }
+      if (options.format === 'bitmap') {
+        const bitmap = raster.bitmap ?? (await bitmapOnThisThread(raster));
+        if (bitmap) {
+          if (signal.aborted) {
+            bitmap.close();
+            throw new EngineError(EngineErrorCode.Aborted, 'page image render aborted');
+          }
+          const handle = createPageImageHandle(
+            {
+              width: bitmap.width,
+              height: bitmap.height,
+              format: 'bitmap',
+              mimeType: 'image/png',
+              source: { kind: 'bitmap', bitmap },
+            },
+            pngBlobSourceOf(bitmap),
+          );
+          return { ...handle, transform: raster.transform };
+        }
+      }
       const result = await this.encoder.encode(raster, options, signal);
       if (result.source.kind !== 'bytes') {
         throw new EngineError(
@@ -157,6 +179,46 @@ function blobSourceOf(bytes: Uint8Array, mimeType: string): PageImageBlobSource 
   return {
     async blob() {
       return new Blob([copyToExactArrayBuffer(bytes)], { type: mimeType });
+    },
+  };
+}
+
+/**
+ * A bitmap made here, for a raster that came back without one (an inline
+ * engine, a worker without `createImageBitmap`); null where this thread can't
+ * make one either (Node), and the picture is a BMP then.
+ */
+async function bitmapOnThisThread(raster: PageRenderRaster): Promise<ImageBitmap | null> {
+  if (
+    typeof createImageBitmap !== 'function' ||
+    typeof ImageData !== 'function' ||
+    raster.stride !== raster.width * 4 ||
+    raster.data.byteLength === 0
+  ) {
+    return null;
+  }
+  try {
+    return await createImageBitmap(
+      new ImageData(new Uint8ClampedArray(raster.data), raster.width, raster.height),
+    );
+  } catch {
+    return null;
+  }
+}
+
+/** A bitmap picture's blob: a PNG, encoded when asked (a copy, a download), never to paint. */
+function pngBlobSourceOf(bitmap: ImageBitmap): PageImageBlobSource {
+  return {
+    async blob() {
+      if (typeof OffscreenCanvas === 'undefined') {
+        throw new EngineError(
+          EngineErrorCode.RuntimeUnavailable,
+          'a bitmap picture needs OffscreenCanvas to give its bytes',
+        );
+      }
+      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+      canvas.getContext('2d')!.drawImage(bitmap, 0, 0);
+      return canvas.convertToBlob({ type: 'image/png' });
     },
   };
 }

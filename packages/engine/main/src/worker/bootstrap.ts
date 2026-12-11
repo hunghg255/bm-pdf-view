@@ -60,11 +60,14 @@ function boot(scope: DedicatedWorkerGlobalScope, init: EngineWorkerInit): void {
     // transfer manifest the producing handler declared. We forward both
     // straight to `postMessage`'s second argument so any declared buffers
     // move zero-copy back to the main thread.
+    const bitmaps = createBitmapReplies(scope);
     const host = new WorkerHost(runtime, (pack: WirePack<WorkerResponse>) => {
+      if (bitmaps.reply(pack)) return;
       scope.postMessage(pack.payload, pack.transfer as Transferable[]);
     });
 
     scope.onmessage = (event: MessageEvent<WorkerRequest>) => {
+      bitmaps.note(event.data);
       host.receive(event.data);
     };
 
@@ -72,6 +75,82 @@ function boot(scope: DedicatedWorkerGlobalScope, init: EngineWorkerInit): void {
   })().catch((err) => {
     scope.postMessage({ kind: 'init-error', error: describeBootError(err, init) });
   });
+}
+
+/**
+ * Page renders asked in the `'bitmap'` format leave this worker decoded: the
+ * raster becomes an `ImageBitmap` here (`createImageBitmap` copies the pixels
+ * on this thread) and is transferred, so the page's main thread never copies,
+ * encodes nor decodes them; it only draws the bitmap. Where this thread can't
+ * make one, the raster goes as it is and the main thread falls back.
+ */
+export function createBitmapReplies(scope: Pick<DedicatedWorkerGlobalScope, 'postMessage'>): {
+  /** Remember a request that wants its raster as a bitmap. */
+  note(request: WorkerRequest): void;
+  /** Send `pack` as a bitmap reply if it answers such a request: true when taken. */
+  reply(pack: WirePack<WorkerResponse>): boolean;
+} {
+  const wanted = new Set<number>();
+  const supported =
+    typeof createImageBitmap === 'function' && typeof ImageData === 'function';
+  return {
+    note(request) {
+      if (!supported || request?.kind !== 'pages.render') return;
+      if ((request.options as { format?: string } | undefined)?.format === 'bitmap') {
+        wanted.add(request.jobId);
+      }
+    },
+    reply(pack) {
+      const response = pack.payload;
+      if (!response || !wanted.delete(response.jobId)) return false;
+      if (response.kind !== 'resolve' || response.result.tag !== 'pages.render') return false;
+      const result = response.result;
+      const raster = result.raster;
+      if (raster.stride !== raster.width * 4 || raster.data.byteLength === 0) return false;
+      const image = new ImageData(
+        new Uint8ClampedArray(raster.data),
+        raster.width,
+        raster.height,
+      );
+      const send = (bitmap: ImageBitmap) =>
+        scope.postMessage(
+          { ...response, result: { ...result, raster: { ...raster, data: new ArrayBuffer(0), bitmap } } },
+          [bitmap],
+        );
+      // Synchronous where it can be: this thread starts its next render right
+      // after this reply, and an async createImageBitmap would only resolve
+      // once that render yields, holding the picture back a whole render.
+      const sync = syncBitmap(image);
+      if (sync) {
+        send(sync);
+        return true;
+      }
+      createImageBitmap(image).then(send, () =>
+        scope.postMessage(response, pack.transfer as Transferable[]),
+      );
+      return true;
+    },
+  };
+}
+
+let bitmapCanvas: OffscreenCanvas | null = null;
+let bitmapCanvasBroken = false;
+
+/** The pixels as a bitmap, made now (an OffscreenCanvas), or null where that can't be done. */
+function syncBitmap(image: ImageData): ImageBitmap | null {
+  if (bitmapCanvasBroken || typeof OffscreenCanvas === 'undefined') return null;
+  try {
+    bitmapCanvas ??= new OffscreenCanvas(image.width, image.height);
+    if (bitmapCanvas.width !== image.width) bitmapCanvas.width = image.width;
+    if (bitmapCanvas.height !== image.height) bitmapCanvas.height = image.height;
+    const context = bitmapCanvas.getContext('2d');
+    if (!context) throw new Error('no 2d context');
+    context.putImageData(image, 0, 0);
+    return bitmapCanvas.transferToImageBitmap();
+  } catch {
+    bitmapCanvasBroken = true;
+    return null;
+  }
 }
 
 /**

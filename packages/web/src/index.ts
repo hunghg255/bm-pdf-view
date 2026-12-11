@@ -84,6 +84,8 @@ export type {
 } from './actions-ui';
 export { afterPresented, bindPaintedImage, whenPresented } from './painted-image';
 export type { ObjectUrlImageSource, PaintedImageCallbacks } from './painted-image';
+export { bindPaintedCanvas, drawBitmap, pictureBitmap } from './painted-canvas';
+export type { CanvasImageSource, PictureBitmap } from './painted-canvas';
 export { vibrationFeedback, wkFeedback } from './feedback';
 export type { WebPlatformFeedback } from './feedback';
 export { computeReleaseVelocity, createStageGestureController } from './stage-gestures';

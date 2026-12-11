@@ -31,16 +31,47 @@ import { bytesInput, viewerWith } from './counter-plugin';
  * moves, and binds a tile again only for a new picture. The same checks run on every adapter.
  */
 
+/**
+ * The layers draw on canvases: an encoded picture is decoded with
+ * `createImageBitmap(blob)` and drawn with `drawImage`. Here a picture's blob
+ * is named, the bitmap carries the name, and a canvas records the name of the
+ * bitmap it drew last in `data-drew`.
+ */
+const blobNames = new WeakMap<Blob, string>();
+const namedBlob = (name: string) => {
+  const blob = new Blob([name]);
+  blobNames.set(blob, name);
+  return blob;
+};
+vi.stubGlobal('createImageBitmap', async (blob: Blob) => ({
+  width: 200,
+  height: 200,
+  name: blobNames.get(blob),
+  close() {},
+}));
+HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement) {
+  return {
+    globalCompositeOperation: 'source-over',
+    drawImage: (bitmap: { name?: string }) => {
+      this.dataset.drew = bitmap.name ?? '';
+    },
+  };
+} as never;
+
+/** A picture as the engine hands one out, encoded: its blob is named `name`. */
+const picture = (name: string) => ({
+  blob: vi.fn(() => ({ abortWith: () => Promise.resolve(namedBlob(name)) })),
+  objectUrl: () => ({
+    abortWith: () => Promise.resolve({ url: `blob:${name}`, revoke: () => {} }),
+  }),
+});
+
 const tile = {
   key: 'tile-1',
   scale: 2,
   rect: { x: 0, y: 0, width: 100, height: 100 },
   z: 1,
-  handle: {
-    objectUrl: vi.fn(() => ({
-      abortWith: () => Promise.resolve({ url: 'blob:tile-1', revoke: () => {} }),
-    })),
-  } as never,
+  handle: picture('tile-1') as never,
 };
 
 const IDLE: PictureState = { status: 'idle', slow: false };
@@ -85,6 +116,16 @@ function fakeRender() {
   }[] = [];
   /** Make every whole-page render fail with this, or succeed again with `null`. */
   let failure: unknown = null;
+  /** While set, whole-page renders wait for it. */
+  let gate: Promise<void> | null = null;
+  const holdRenders = () => {
+    let open = () => {};
+    gate = new Promise<void>((resolve) => (open = resolve));
+    return () => {
+      gate = null;
+      open();
+    };
+  };
   const failWith = (error: unknown) => {
     failure = error;
   };
@@ -115,12 +156,8 @@ function fakeRender() {
     ) => {
       sources.push(parts);
       if (failure) return Promise.reject(failure);
-      return Promise.resolve({
-        objectUrl: () => ({
-          abortWith: () =>
-            Promise.resolve({ url: `blob:page-${page.objectNumber}`, revoke: () => {} }),
-        }),
-      });
+      const image = picture(`page-${page.objectNumber}`);
+      return gate ? gate.then(() => image) : Promise.resolve(image);
     },
     createViewDemand,
     reportPicture: (view: string, page: PageRef) => {
@@ -152,8 +189,7 @@ function fakeRender() {
   };
   /** How often the tile's picture has been asked for: once per binding. */
   const pictureAsks = () =>
-    (tile.handle as unknown as { objectUrl: { mock: { calls: unknown[] } } }).objectUrl.mock.calls
-      .length;
+    (tile.handle as unknown as { blob: { mock: { calls: unknown[] } } }).blob.mock.calls.length;
   return {
     plugin,
     demands,
@@ -165,6 +201,7 @@ function fakeRender() {
     handOver,
     reports,
     failWith,
+    holdRenders,
     setPictureState,
   };
 }
@@ -201,7 +238,7 @@ const engineWith = (pageCount: number) =>
   }) as unknown as Engine;
 
 const tiles = () =>
-  [...document.querySelectorAll('img')].filter((image) => image.style.zIndex !== '');
+  [...document.querySelectorAll('canvas')].filter((canvas) => canvas.style.zIndex !== '');
 
 afterEach(cleanup);
 
@@ -320,7 +357,7 @@ describe('a plugin that paints the pictures', () => {
 
     expect(recording.painted[0]!.page).toBe(1);
     expect(recording.painted[0]!.host.isConnected).toBe(true);
-    expect(document.querySelectorAll('img')).toHaveLength(0);
+    expect(document.querySelectorAll('canvas')).toHaveLength(0);
     expect(render.sources).toEqual([]);
     expect(render.createViewDemand).not.toHaveBeenCalled();
 
@@ -433,9 +470,9 @@ describe('the parts the page picture draws', () => {
   });
 });
 
-/** The page's whole-page picture: the layer's first <img>, the one tiles sit over. */
+/** The page's whole-page picture: the layer's first <canvas>, the one tiles sit over. */
 const basePicture = () =>
-  [...document.querySelectorAll('img')].find((image) => image.style.zIndex === '')!;
+  [...document.querySelectorAll('canvas')].find((canvas) => canvas.style.zIndex === '')!;
 
 describe("the page's picture state", () => {
   it('reports the page loading in its view until the base picture presented, and closes with the layer', async () => {
@@ -446,15 +483,19 @@ describe("the page's picture state", () => {
           <RenderLayer />
         </PageView>
       ) : null;
+    const open = render.holdRenders();
     const { kernel, rerender } = await viewerWith([render.plugin], shown(true), engineWith(1));
     await act(() => kernel.documents.open(bytesInput('a')));
-    await waitFor(() => expect(basePicture().getAttribute('src')).toBe('blob:page-1'));
-    expect(render.reports).toHaveLength(1);
+    await waitFor(() => expect(render.reports).toHaveLength(1));
     const report = render.reports[0]!;
     expect(report.page).toBe(1);
-    expect(report.shown).toBe(0); // not loaded yet
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(report.shown).toBe(0); // not drawn yet
+    expect(basePicture().dataset.painted).toBe('false');
 
-    act(() => void basePicture().dispatchEvent(new Event('load')));
+    open();
+    await waitFor(() => expect(basePicture().dataset.drew).toBe('page-1'));
+    expect(basePicture().dataset.painted).toBe('true');
     await waitFor(() => expect(report.shown).toBe(1)); // after a frame presented it
 
     act(() => rerender(shown(false)));
@@ -470,18 +511,19 @@ describe("the page's picture state", () => {
     );
     const { kernel, rerender } = await viewerWith([render.plugin], shown(0), engineWith(2));
     await act(() => kernel.documents.open(bytesInput('a')));
-    await waitFor(() => expect(basePicture().getAttribute('src')).toBe('blob:page-1'));
-    act(() => void basePicture().dispatchEvent(new Event('load')));
+    await waitFor(() => expect(basePicture().dataset.drew).toBe('page-1'));
     await waitFor(() => expect(render.reports[0]!.shown).toBe(1));
 
+    const open = render.holdRenders();
     act(() => rerender(shown(1)));
     const next = render.reports.at(-1)!;
     expect(next.page).toBe(2);
     expect(render.reports[0]!.closed).toBe(true);
-    await waitFor(() => expect(basePicture().getAttribute('src')).toBe('blob:page-2'));
     await new Promise((resolve) => setTimeout(resolve, 50)); // frames pass: page 1's picture doesn't count
+    expect(basePicture().dataset.drew).toBe('page-1');
     expect(next.shown).toBe(0);
-    act(() => void basePicture().dispatchEvent(new Event('load')));
+    open();
+    await waitFor(() => expect(basePicture().dataset.drew).toBe('page-2'));
     await waitFor(() => expect(next.shown).toBe(1));
   });
 

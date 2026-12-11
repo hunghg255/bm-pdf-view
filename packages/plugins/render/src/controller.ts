@@ -185,7 +185,7 @@ export function createRenderController(ctx: PluginContext<RenderState, RenderSet
     // 'bmp' is the local fast path and local-only by the wire contract: asking
     // for it everywhere (as the full viewer does) and taking the deployment's
     // format under a lattice is the intended fallback, not a misconfiguration.
-    if (requested === 'bmp') return;
+    if (requested === 'bmp' || requested === 'bitmap') return;
     warnedFormat = true;
     console.warn(
       `[render] format '${requested}' is not in the deployment's formats — using '${strategy.format}'.`,

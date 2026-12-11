@@ -64,6 +64,17 @@ import {
 } from './runtime';
 import { settingsHook, stateHook } from './state';
 
+/** How often a mounted page checks whether it is on screen, to warm its text geometry. */
+const GEOMETRY_WARM_CHECK_MS = 100;
+/** Checks in a row a page must be on screen before it warms: about a fifth of a second. */
+const GEOMETRY_WARM_CHECKS = 3;
+
+/** Whether the page is on screen (a host without demand: always). */
+function onScreen(demand: { visibleRect?: { width: number; height: number } } | undefined): boolean {
+  const visible = demand?.visibleRect;
+  return !visible || (visible.width > 0 && visible.height > 0);
+}
+
 /**
  * The highlight of the selected text on one page, in the selection plugin's
  * `color` setting; the `--epdf-text-selection` CSS variable wins over it.
@@ -83,11 +94,28 @@ export function SelectionLayer() {
   // An unset color follows the viewer's accent, behind the `--epdf-accent` variable.
   const accent = useViewerSettings((settings) => settings.accent);
 
-  // Warm this page's text geometry as soon as it's on screen, so the first
-  // pointer-down can hit-test without waiting on the engine round-trip.
+  // Warm this page's text geometry once it has stayed on screen a moment, so
+  // the first pointer-down can hit-test without waiting on the engine
+  // round-trip. Not while pages fly past in a fast scroll: each
+  // would load a geometry nobody uses, and on a text-heavy page that is a
+  // large message to deserialize on the main thread (several ms) and garbage
+  // after it. A hover or pointer-down on a page not warmed yet loads it then.
   // (A no-op without doc.text.select — nothing warms, nothing renders.)
+  const pageContext = useRef(page);
+  pageContext.current = page;
   useEffect(() => {
-    void selection.ensureLoaded(page.ref);
+    let timer: ReturnType<typeof setTimeout>;
+    let inARow = 0;
+    const check = () => {
+      inARow = onScreen(pageContext.current.getViewDemand?.()) ? inARow + 1 : 0;
+      if (inARow >= GEOMETRY_WARM_CHECKS) {
+        void selection.ensureLoaded(page.ref);
+      } else {
+        timer = setTimeout(check, GEOMETRY_WARM_CHECK_MS);
+      }
+    };
+    timer = setTimeout(check, GEOMETRY_WARM_CHECK_MS);
+    return () => clearTimeout(timer);
   }, [selection, page.ref]);
 
   if (!visible) return null;

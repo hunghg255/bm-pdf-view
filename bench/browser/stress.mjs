@@ -32,7 +32,7 @@ const args = Object.fromEntries(
     return acc;
   }, []),
 );
-const impls = (args.impl ?? 'both') === 'both' ? ['upstream', 'ours'] : [args.impl];
+const impls = (args.impl ?? 'both') === 'both' ? ['upstream', 'ours'] : args.impl.split(',');
 const pdfs = (args.pdf ?? 'scans-1000.pdf,report-500.pdf,mixed.pdf').split(',');
 const runs = Number(args.runs ?? 1);
 const scrollSecs = Number(args.secs ?? 12);
@@ -41,7 +41,7 @@ const outFile =
 
 // ---------------------------------------------------------------- in-page instrumentation
 const INSTRUMENT = () => {
-  const P = (window.__perf = { frames: [], longtasks: [], blank: [], firstPage: null, marks: {} });
+  const P = (window.__perf = { frames: [], longtasks: [], loafs: [], blank: [], firstPage: null, marks: {} });
   const tick = (t) => {
     P.frames.push(t);
     requestAnimationFrame(tick);
@@ -51,6 +51,13 @@ const INSTRUMENT = () => {
     new PerformanceObserver((list) => {
       for (const e of list.getEntries()) P.longtasks.push([e.startTime, e.duration]);
     }).observe({ type: 'longtask', buffered: true });
+  } catch {}
+  // Long animation frames: a frame whose main-thread work (tasks, rAF, style,
+  // layout, paint, image decodes on the main thread) took over 50 ms.
+  try {
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries()) P.loafs.push([e.startTime, e.duration, e.blockingDuration ?? 0]);
+    }).observe({ type: 'long-animation-frame', buffered: true });
   } catch {}
   // A page box is the element painted with the page background; it is blank while its base
   // picture (<img>) has not decoded. Sampled every frame: which visible pages are blank, and per
@@ -214,9 +221,17 @@ function latencyStats(lat, t0, t1) {
     paintP95: pct(ms, 95),
   };
 }
-function longTaskStats(tasks, t0, t1) {
+function longTaskStats(tasks, loafs, t0, t1) {
   const l = tasks.filter(([t]) => t >= t0 && t <= t1).map(([, d]) => d);
-  return { longTasks: l.length, longestTask: l.length ? Math.max(...l) : 0, longTaskMs: l.reduce((a, b) => a + b, 0) };
+  const f = (loafs ?? []).filter(([t]) => t >= t0 && t <= t1);
+  return {
+    longTasks: l.length,
+    longestTask: l.length ? Math.max(...l) : 0,
+    longTaskMs: l.reduce((a, b) => a + b, 0),
+    longFrames: f.length,
+    longestFrameWork: f.length ? Math.max(...f.map(([, d]) => d)) : 0,
+    longestBlocking: f.length ? Math.max(...f.map(([, , b]) => b)) : 0,
+  };
 }
 
 // ---------------------------------------------------------------- driving
@@ -313,7 +328,7 @@ async function runOnce(server, impl, pdf) {
     result.phases[name] = {
       ...frameStats(perf.frames, t0, t1),
       ...blankStats(perf.blank, t0, t1),
-      ...longTaskStats(perf.longtasks, t0, t1),
+      ...longTaskStats(perf.longtasks, perf.loafs, t0, t1),
       ...latencyStats(perf.pageLatency, t0, t1),
       rssMaxMB: m.length ? Math.max(...m.map((x) => x.rss)) : NaN,
       heapMaxMB: m.length ? Math.max(...m.map((x) => x.heap)) : NaN,
@@ -356,7 +371,7 @@ fs.writeFileSync(outFile, JSON.stringify(results, null, 1));
 
 // Summary table: median over runs per (pdf, impl, phase).
 const med = (xs) => pct(xs.filter(Number.isFinite), 50);
-const keys = ['fps', 'p95', 'p99', 'over16', 'longestTask', 'blankPct', 'neverPaintedPct', 'paintP50', 'paintP95', 'rssMaxMB', 'heapMaxMB'];
+const keys = ['fps', 'p95', 'p99', 'over16', 'longestTask', 'longestFrameWork', 'blankPct', 'neverPaintedPct', 'paintP50', 'paintP95', 'rssMaxMB', 'heapMaxMB'];
 console.log(`\n| pdf | impl | phase | ${keys.join(' | ')} |`);
 console.log(`|${'---|'.repeat(keys.length + 3)}`);
 for (const pdf of pdfs) {

@@ -182,7 +182,7 @@ export interface ResolvedRenderOptions {
     /** Pyramid for lattice deployments that don't advertise tiles yet. */
     fallbackPyramid: readonly number[];
   };
-  format?: 'png' | 'webp' | 'bmp';
+  format?: 'png' | 'webp' | 'bmp' | 'bitmap';
   quality?: number;
   /** Diagnostic logging (tile scheduling, fetch outcomes). */
   debug: boolean;
@@ -196,7 +196,7 @@ export interface ResolvedRenderOptions {
 export function resolveRenderOptions(options: {
   fullPage?: FullPageSettings;
   tiles?: TilesSettings | false;
-  format?: 'png' | 'webp' | 'bmp' | null;
+  format?: 'png' | 'webp' | 'bmp' | 'bitmap' | null;
   quality?: number | null;
   debug?: boolean;
 }): ResolvedRenderOptions {
