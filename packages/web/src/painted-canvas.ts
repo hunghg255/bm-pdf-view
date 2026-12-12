@@ -90,13 +90,21 @@ const renderers = new WeakMap<HTMLCanvasElement, ImageBitmapRenderingContext | n
  * a zoom resized freshly drawn pages and tiles. `transferFromImageBitmap`
  * hands the bitmap itself to the compositor instead. Asked before any other
  * context, once per canvas.
+ *
+ * The context is opaque (`alpha: false`): page pictures and tiles are drawn on
+ * the page's white, so they have no transparent pixels. An opaque canvas is
+ * composited without blending, and whatever it fully covers (the page box
+ * under it, a coarser tile generation under a finer one) is left out of the
+ * frame. Without a GPU the compositor draws every canvas in software, scaled
+ * while a zoom moves: with transparent canvases, a zoom frame drew the page
+ * box, the backdrop and every tile generation on top of each other.
  */
 export function bitmapRendererOf(canvas: HTMLCanvasElement): ImageBitmapRenderingContext | null {
   let renderer = renderers.get(canvas);
   if (renderer === undefined) {
     renderer = null;
     try {
-      const context = canvas.getContext('bitmaprenderer') as ImageBitmapRenderingContext | null;
+      const context = canvas.getContext('bitmaprenderer', { alpha: false }) as ImageBitmapRenderingContext | null;
       if (context && typeof context.transferFromImageBitmap === 'function') renderer = context;
     } catch {
       // No bitmap renderer: draw with 2D.
