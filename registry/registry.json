@@ -175,7 +175,7 @@
       "name": "pdf-engine",
       "type": "registry:lib",
       "title": "PDF engine",
-      "description": "sharedEngine(): one local PDFium WebAssembly engine (in a Web Worker) shared by every viewer in the app.",
+      "description": "sharedEngine(): one local PDFium WebAssembly engine (in a Web Worker) shared by every viewer in the app; preloadEngine() boots it at app start.",
       "dependencies": [
         "bm-pdf-view@^0.1.0"
       ],

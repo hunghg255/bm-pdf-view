@@ -112,11 +112,12 @@ export class LocalEngine implements LocalEngineContract {
    * Start booting the backing transport (Worker spawn + WASM compile) without
    * doing any work. Lazy engines boot on first use anyway; calling this
    * overlaps the boot with app initialization instead of paying for it on the
-   * first `open()`. No-op for transports that are live from construction.
+   * first `open()`. Settles (never rejects) once the boot has; at once for
+   * transports that are live from construction.
    */
-  warmup(): void {
-    if (this.destroyed) return;
-    void this.transport.start?.();
+  warmup(): Promise<void> {
+    if (this.destroyed) return Promise.resolve();
+    return this.transport.start?.() ?? Promise.resolve();
   }
 
   open(input: OpenInput, options?: OpenOptions): AbortablePromise<LocalDocumentHandle> {

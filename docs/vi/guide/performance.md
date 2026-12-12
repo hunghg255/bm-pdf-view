@@ -2,6 +2,38 @@
 
 bm-pdf-view được xây để mượt với tài liệu hàng nghìn trang — hồ sơ scan, báo cáo dài, bản vẽ lớn. Phần lớn là tự động; trang này giải thích điều gì xảy ra và có những tuỳ chỉnh nào.
 
+## Khởi động engine sớm {#start-early}
+
+Tài liệu đầu tiên của một lần tải trang phải chờ engine khởi động: tải script worker và `embedpdf.wasm` (2,5 MB brotli), biên dịch và khởi chạy PDFium. Với bộ nhớ đệm trống, việc này mất 150-350 ms trên mạng nhanh và hơn một giây qua đường 20 Mbit/s, chủ yếu là thời gian tải. Tài liệu mở trên engine đã chạy sẵn chỉ tốn thời gian mở và vẽ (khoảng 50 ms tới trang 1 với tài liệu nhỏ, đo với engine đứng riêng). Vì vậy hãy khởi động engine **một lần mỗi phiên, khi ứng dụng khởi động**, chứ không phải khi người dùng mở PDF đầu tiên, và dùng chung engine đó cho mọi tài liệu.
+
+Với các item React, gọi `preloadEngine()` của item `pdf-engine` cạnh `createRoot` (hoặc khi người dùng vừa đăng nhập). `<PdfDocument>` mặc định dùng engine chung đó:
+
+```ts
+import { preloadEngine } from '@/lib/bm-pdf-view/engine';
+
+void preloadEngine(); // boots the shared engine; resolves when it is up, never rejects
+```
+
+Với trình xem đầy đủ hoặc chỉ dùng engine, tạo engine ở phạm vi module, gọi `warmup()` và truyền **instance** (khi đó trình xem dùng nó thay vì tự tạo engine mới mỗi lần mount):
+
+```tsx
+import { localEngine } from 'bm-pdf-view/engine';
+import { PDFViewer } from '@/components/bm-pdf-view/pdf-viewer';
+
+export const engine = localEngine();
+void engine.warmup(); // at app start
+
+export function Record({ url }: { url: string }) {
+  return <PDFViewer src={url} engine={engine} style={{ height: '100%' }} />;
+}
+```
+
+Mở trình xem về sau trong phiên sẽ không tốn thời gian khởi động, và đóng rồi mở tài liệu dùng lại cùng worker và heap PDFium. Nếu bạn tự tải PDF, hãy bắt đầu khởi động trước khi tải, không phải sau: gọi `warmup()` trước, rồi `fetch`, để hai việc chạy song song.
+
+Ở lần truy cập thứ hai, trình duyệt lấy `embedpdf.wasm` từ HTTP cache và V8 dùng lại mã máy đã biên dịch trong code cache của nó, nên việc khởi động chủ yếu chỉ còn chạy script. Điều này cần wasm được phục vụ từ một URL cố định với header cache dài hạn và `Content-Type: application/wasm`; xem [Tự host](/vi/guide/self-hosting#caching).
+
+Các bước khởi động hiện trong bảng Performance của DevTools (dải Timings) và trong `performance.getEntriesByType('measure')` với tên `bm-pdf-view:boot`, `bm-pdf-view:worker-script`, `bm-pdf-view:wasm-download` (`detail.cached` cho biết HTTP cache có phục vụ hay không), `bm-pdf-view:wasm-compile`, `bm-pdf-view:wasm-instantiate` và `bm-pdf-view:runtime-init`; `detail.worker` là `primary` với worker chính của engine và `reader` với các worker vẽ phụ.
+
 ## Trình xem tự làm gì
 
 - **Trang ảo hoá.** Stage bố trí mọi trang chỉ từ kích thước và chỉ mount các trang trong (và quanh) khung nhìn. Tài liệu 5.000 trang tốn DOM như tài liệu 5 trang.
@@ -49,9 +81,7 @@ const engine = localEngine({ renderWorkers: 1 }); // one worker: least memory
 
 **Tìm kiếm khi cần.** Tìm kiếm đọc văn bản mọi trang; nó chỉ chạy khi có người tìm, và truy vấn mới huỷ truy vấn cũ.
 
-**Tự host và cache wasm.** `embedpdf.wasm` khoảng 8,4 MB (3,4 MB khi nén gzip); phục vụ nó với header cache dài hạn và nén (nén rất tốt). Xem [Tự host](/vi/guide/self-hosting).
-
-**Khởi động sớm.** `engine.warmup()` khởi động worker và biên dịch PDFium trước khi tài liệu đầu tiên mở, ví dụ khi người dùng rê chuột lên nút "Xem".
+**Tự host và cache wasm.** `embedpdf.wasm` khoảng 8,4 MB (3,4 MB khi nén gzip); phục vụ nó với header cache dài hạn và nén (nén rất tốt). Xem [Tự host](/vi/guide/self-hosting#caching).
 
 ## Đo đạc
 

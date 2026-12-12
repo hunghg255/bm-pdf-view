@@ -180,7 +180,7 @@ const names = new Map<string, string>();
 let fieldNumber = 0;
 
 beforeAll(async () => {
-  engine = localEngine({ runtime: { prefer: 'wasm' } });
+  engine = localEngine({ runtime: { prefer: 'wasm' }, defaultFallbackFonts: true });
   doc = await engine.open({
     kind: 'bytes',
     id: 'core-text-parity',

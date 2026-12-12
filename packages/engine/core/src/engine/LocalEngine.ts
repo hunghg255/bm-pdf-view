@@ -15,11 +15,14 @@ export interface LocalEngine extends Engine {
   open(input: OpenInput, options?: OpenOptions): AbortablePromise<LocalDocumentHandle>;
 
   /**
-   * Start booting the engine (Worker spawn, WASM compile) without doing any
-   * work. Idempotent and non-blocking: the engine boots on first use anyway,
-   * so this only overlaps that boot with the app's own start.
+   * Start booting the engine (Worker spawn, WASM download and compile)
+   * without doing any work. Idempotent and non-blocking: the engine boots on
+   * first use anyway, so this overlaps that boot with the app's own start —
+   * call it when the app starts, and the first document opens on a running
+   * engine. The promise settles once the boot has (it never rejects: a failed
+   * boot fails the jobs sent to the engine).
    */
-  warmup(): void;
+  warmup(): Promise<void>;
 
   /** Runtime font registration and fallback fonts. See {@link FontService}. */
   readonly fonts: FontService;

@@ -23,6 +23,7 @@ import {
 } from '@bm-pdf-view/engine-core/runtime';
 import type { CreatePdfRuntimeOptions } from '@bm-pdf-view/engine-runtime';
 
+import { recordBoot, type PageCompileTiming } from './boot-timing';
 import type { LocalFontService } from './fonts/LocalFontService';
 import { LocalEngine, type LocalEngineOptions } from './LocalEngine';
 import {
@@ -207,8 +208,13 @@ function workerBoot(
     typeof delivery === 'string' && delivery !== 'inline' ? toAbsoluteUrl(delivery) : null;
   if (configuredUrl !== null) allowWorkerUrl(configuredUrl);
 
+  // The engine's one compile of the wasm on the page, shared by every worker it starts.
+  let pageCompile: Promise<PageCompiled | null> | undefined;
+  let spawns = 0;
   return {
     spawn: async () => {
+      const start = now();
+      const role = spawns++ === 0 ? 'primary' : 'reader';
       // Resolve before spawning: if the sibling-url module can't load, no
       // worker is left orphaned. No extra tick for explicit sources: a
       // thunk/URL source resolves synchronously; only a lazy `wasmLoader`
@@ -219,11 +225,29 @@ function workerBoot(
           : wasmOptions.wasmLoader
             ? await resolveWasmSourceAsync(wasmOptions)
             : resolveWasmSource(wasmOptions);
+      // The wasm downloads and compiles while the worker's script does.
+      pageCompile ??= wasm.wasmUrl && !wasm.wasmBinary ? compileOnPage(wasm.wasmUrl) : undefined;
+      const compiling = pageCompile;
       const spawned = await createEngineWorker(delivery, configuredUrl);
-      postWorkerInit(spawned.worker, wasm);
+      const workerCreated = now();
+      // Watched now: the init may wait for the compile, and the worker could fail meanwhile.
+      const ready = watchWorkerReady(spawned.worker);
+      void ready.catch(() => {});
+      const compiled = compiling ? await compiling : null;
+      if (!compiled || !postWorkerInit(spawned.worker, wasm, compiled.module)) {
+        postWorkerInit(spawned.worker, wasm);
+      }
       try {
-        const transport = await BrowserWorkerTransport.spawn(spawned.worker);
+        const transport = await BrowserWorkerTransport.spawn(spawned.worker, ready);
         spawned.destroy();
+        recordBoot({
+          start,
+          workerCreated,
+          ready: now(),
+          worker: transport.bootTiming,
+          page: compiled?.timing,
+          role,
+        });
         return transport;
       } catch (error) {
         spawned.destroy();
@@ -254,10 +278,69 @@ function workerBoot(
   };
 }
 
-function postWorkerInit(worker: Worker, wasm: ResolvedWasmSource): void {
+/**
+ * Post the worker its init. With `module` (compiled on the page), false where the
+ * browser can't send one to a worker: the caller posts the plain init then.
+ */
+function postWorkerInit(
+  worker: Worker,
+  wasm: ResolvedWasmSource,
+  module?: WebAssembly.Module,
+): boolean {
   const init: EngineWorkerInit = { kind: 'init', wasmUrl: wasm.wasmUrl };
   if (wasm.wasmBinary) init.wasmBinary = wasm.wasmBinary;
-  worker.postMessage(init, wasm.wasmBinary ? [wasm.wasmBinary] : []);
+  if (module) init.wasmModule = module;
+  try {
+    worker.postMessage(init, wasm.wasmBinary ? [wasm.wasmBinary] : []);
+    return true;
+  } catch (error) {
+    if (module) return false; // DataCloneError: a module that can't cross to a worker
+    throw error;
+  }
+}
+
+const now = (): number => (typeof performance === 'undefined' ? Date.now() : performance.now());
+
+interface PageCompiled {
+  module: WebAssembly.Module;
+  timing: PageCompileTiming;
+}
+
+/**
+ * Download and compile `embedpdf.wasm` on the page (streaming: the compile runs on the
+ * browser's background threads as the bytes arrive), while the worker's script loads, instead of
+ * after it. The module goes to every worker of the engine, which only instantiates it. Null
+ * where that can't be done (no streaming compile, a server that sends the wasm with another
+ * type than `application/wasm`, a failed request): the worker then fetches the URL itself and
+ * reports a failure as it always has.
+ */
+function compileOnPage(url: string): Promise<PageCompiled | null> | undefined {
+  if (
+    typeof WebAssembly === 'undefined' ||
+    typeof WebAssembly.compileStreaming !== 'function' ||
+    typeof fetch !== 'function' ||
+    typeof document === 'undefined'
+  ) {
+    return undefined;
+  }
+  const start = now();
+  return (async () => {
+    const response = await fetch(url, { credentials: 'same-origin' });
+    if (!response.ok) return null;
+    const module = await WebAssembly.compileStreaming(response);
+    const entry = performance.getEntriesByName?.(url, 'resource').at(-1) as
+      | PerformanceResourceTiming
+      | undefined;
+    return {
+      module,
+      timing: {
+        fetch: start,
+        loaded: entry && entry.responseEnd > 0 ? entry.responseEnd : undefined,
+        transferred: entry?.transferSize,
+        compiled: now(),
+      },
+    };
+  })().catch(() => null);
 }
 
 interface CreatedWorker {
@@ -402,9 +485,12 @@ export interface LocalEngineRecipeOptions extends WasmSourceOptions {
   /**
    * The fonts the engine fills in Hebrew and Arabic with
    * (`@bm-pdf-view/default-fallback-fonts`: Noto Sans Hebrew and Noto Naskh
-   * Arabic, regular and bold), tried after your `fallbackFonts`. They load at
-   * boot, alongside the worker, as lazy chunks of your build (about 320 KB).
-   * `false` leaves them out. Default: `true`.
+   * Arabic, regular and bold), tried after your `fallbackFonts`. `true` loads
+   * them at boot, alongside the worker, as lazy chunks of your build (about
+   * 415 KB, 186 KB brotli); turn it on when your documents have Hebrew or
+   * Arabic text without embedded fonts, or your users type it into new
+   * annotations or form fields. Default: `false` — nothing is fetched, and
+   * the engine boots without the extra round trips that register them.
    */
   defaultFallbackFonts?: boolean;
   /** Jobs kept sent ahead of the worker (default 2 with a worker, 1 in this thread). */
@@ -581,7 +667,7 @@ async function resolveRecipeFonts(
         builtIn: false,
       })),
     ),
-    options.defaultFallbackFonts === false ? [] : loadDefaultFallbackFonts(),
+    options.defaultFallbackFonts === true ? loadDefaultFallbackFonts() : [],
   ]);
   // A key of the app's own keeps its font.
   const taken = new Set(own.map((font) => font.spec.key));

@@ -23,5 +23,5 @@ runMixedScriptConformance(runner, {
   label: 'local engine (wasm runtime)',
   openKind: 'bytes',
   fixture: { id: 'mixed-script', bytes: () => BARE_PAGE_FIXTURE_PDF.slice(), expected: {} },
-  makeEngine: () => localEngine({ runtime: { prefer: 'wasm' } }),
+  makeEngine: () => localEngine({ runtime: { prefer: 'wasm' }, defaultFallbackFonts: true }),
 });

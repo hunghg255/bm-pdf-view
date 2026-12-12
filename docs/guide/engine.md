@@ -39,7 +39,7 @@ A document handle groups the engine's services: `pages`, `render`, `search`, `me
 | `worker` | The engine worker: a same-origin URL to a copied `embedpdf-worker.js`, or `() => new Worker(...)`. |
 | `encoderWorker` | The image-encoder worker (thumbnails, image export): a URL, or `false` to encode on the main thread. |
 | `fallbackFonts` | Fonts that fill in missing glyphs (a CJK font, for example). |
-| `defaultFallbackFonts` | The bundled Hebrew and Arabic fallback fonts; `false` leaves them out. |
+| `defaultFallbackFonts` | `true` loads the bundled Hebrew and Arabic fallback fonts (186 KB brotli) at boot. Default `false`: turn it on if your documents have Hebrew or Arabic text without embedded fonts, or users type it into annotations or form fields. |
 | `concurrency` | Jobs kept sent ahead of the worker (default 2). |
 
 ```ts

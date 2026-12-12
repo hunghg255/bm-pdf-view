@@ -64,6 +64,12 @@ export class SignatureReader {
 
   /** The protection alone, for the open probe and the form write guard. */
   readProtection(): DocumentProtection {
+    // No interactive form (FORMTYPE_NONE), no signature fields: nothing is signed. Said without
+    // building the model, which visits every page's widgets and walks the file's revisions —
+    // tens of ms at every open of a long document, before its first page could render.
+    if (this.runtime.fn.FPDF_GetFormType(this.session.requireDocPtr()) === 0) {
+      return deriveProtection([]);
+    }
     const model = acquireSignatureModel(this.runtime, this.session);
     return deriveProtection(readSignaturesFromModel(this.runtime, model));
   }

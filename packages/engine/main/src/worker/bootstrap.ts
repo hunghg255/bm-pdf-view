@@ -33,12 +33,45 @@ export interface EngineWorkerInit {
   wasmUrl?: string;
   /** Pre-fetched `embedpdf.wasm` bytes (transferred) — wins over `wasmUrl`. */
   wasmBinary?: ArrayBuffer;
+  /**
+   * `embedpdf.wasm` already compiled by the page (from `wasmUrl`, while this
+   * worker's script loaded): only instantiated here. Wins over both.
+   */
+  wasmModule?: WebAssembly.Module;
 }
+
+/**
+ * When the worker got through its boot, in ms since the epoch
+ * (`performance.timeOrigin + performance.now()`, so the page can place them
+ * on its own timeline). Sent with `ready`; the page turns them into
+ * `bm-pdf-view:*` performance measures.
+ */
+export interface WorkerBootTiming {
+  /** The worker's script started running (it was fetched and parsed). */
+  script: number;
+  /** The init message arrived. */
+  init: number;
+  /** This worker started fetching `embedpdf.wasm` (absent: it did not fetch it). */
+  wasmFetch?: number;
+  /** The last byte of `embedpdf.wasm` arrived (Resource Timing; absent where unknown). */
+  wasmLoaded?: number;
+  /** Bytes of `embedpdf.wasm` that came over the network (0: from the HTTP cache). */
+  wasmTransferred?: number;
+  /** The wasm was compiled and instantiated. */
+  wasmReady?: number;
+  /** The runtime answered: Emscripten's start and the function table are done. */
+  ready: number;
+}
+
+const epochNow = (): number => performance.timeOrigin + performance.now();
+
+/** When this module (the worker's script) started running. */
+const scriptStart = typeof performance === 'undefined' ? 0 : epochNow();
 
 /**
  * Arm the engine worker in the current {@link DedicatedWorkerGlobalScope}:
  * wait for the init message, boot the runtime with the wasm source it
- * carries, then post `{ kind: 'ready' }` (or `{ kind: 'init-error' }`).
+ * carries, then post `{ kind: 'ready', timing }` (or `{ kind: 'init-error' }`).
  */
 export function startEngineWorker(scope: DedicatedWorkerGlobalScope): void {
   scope.onmessage = (event: MessageEvent) => {
@@ -49,13 +82,21 @@ export function startEngineWorker(scope: DedicatedWorkerGlobalScope): void {
 }
 
 function boot(scope: DedicatedWorkerGlobalScope, init: EngineWorkerInit): void {
+  const timing: Partial<WorkerBootTiming> = { script: scriptStart, init: epochNow() };
   (async () => {
     const source = resolveBootSource(init);
-    const runtime = await createPdfRuntime({
-      prefer: 'wasm',
-      wasmUrl: source.wasmUrl,
-      wasmBinary: source.wasmBinary,
-    });
+    // The glue cannot hear of a failure in its `instantiateWasm` hook: it is raced here.
+    let hookFailed!: (error: unknown) => void;
+    const failure = new Promise<never>((_, reject) => (hookFailed = reject));
+    const runtime = await Promise.race([
+      createPdfRuntime({
+        prefer: 'wasm',
+        wasmUrl: source.wasmUrl,
+        wasmBinary: source.wasmBinary,
+        wasm: instantiateHook(source, timing, hookFailed),
+      }),
+      failure,
+    ]);
     // The host hands us a `WirePack<WorkerResponse>` — payload plus the
     // transfer manifest the producing handler declared. We forward both
     // straight to `postMessage`'s second argument so any declared buffers
@@ -71,7 +112,8 @@ function boot(scope: DedicatedWorkerGlobalScope, init: EngineWorkerInit): void {
       host.receive(event.data);
     };
 
-    scope.postMessage({ kind: 'ready' });
+    timing.ready = epochNow();
+    scope.postMessage({ kind: 'ready', timing });
   })().catch((err) => {
     scope.postMessage({ kind: 'init-error', error: describeBootError(err, init) });
   });
@@ -159,8 +201,81 @@ function syncBitmap(image: ImageData): ImageBitmap | null {
  * The worker never fetches on its own and never retries elsewhere: a
  * missing wasm is a build or configuration problem, reported as such.
  */
-function resolveBootSource(init: EngineWorkerInit): { wasmUrl?: string; wasmBinary?: ArrayBuffer } {
-  return { wasmUrl: init.wasmUrl, wasmBinary: init.wasmBinary };
+function resolveBootSource(init: EngineWorkerInit): {
+  wasmUrl?: string;
+  wasmBinary?: ArrayBuffer;
+  wasmModule?: WebAssembly.Module;
+} {
+  return { wasmUrl: init.wasmUrl, wasmBinary: init.wasmBinary, wasmModule: init.wasmModule };
+}
+
+/**
+ * Emscripten's `instantiateWasm`, where the worker knows its wasm: a module
+ * the page compiled is only instantiated; a URL is compiled streaming, as the
+ * glue would, timed. Nothing (the glue's own loading) for bytes or for a
+ * sibling of the worker script.
+ */
+function instantiateHook(
+  source: ReturnType<typeof resolveBootSource>,
+  timing: Partial<WorkerBootTiming>,
+  fail: (error: unknown) => void,
+): Record<string, unknown> | undefined {
+  const { wasmModule, wasmUrl } = source;
+  if (!wasmModule && (!wasmUrl || source.wasmBinary)) return undefined;
+  return {
+    instantiateWasm(
+      imports: WebAssembly.Imports,
+      receive: (instance: WebAssembly.Instance, module: WebAssembly.Module) => void,
+    ) {
+      void (async () => {
+        let instance: WebAssembly.Instance;
+        let module: WebAssembly.Module;
+        if (wasmModule) {
+          module = wasmModule;
+          instance = await WebAssembly.instantiate(wasmModule, imports);
+        } else {
+          ({ instance, module } = await instantiateFromUrl(wasmUrl!, imports, timing));
+        }
+        timing.wasmReady = epochNow();
+        receive(instance, module);
+      })().catch(fail);
+      return {};
+    },
+  };
+}
+
+/** Fetch and compile streaming (`application/wasm`), else from the bytes; timed. */
+async function instantiateFromUrl(
+  url: string,
+  imports: WebAssembly.Imports,
+  timing: Partial<WorkerBootTiming>,
+): Promise<WebAssembly.WebAssemblyInstantiatedSource> {
+  timing.wasmFetch = epochNow();
+  const response = await fetch(url, { credentials: 'same-origin' });
+  if (!response.ok) throw new Error(`HTTP ${response.status} for ${url}`);
+  let result: WebAssembly.WebAssemblyInstantiatedSource;
+  if (typeof WebAssembly.instantiateStreaming === 'function') {
+    try {
+      result = await WebAssembly.instantiateStreaming(response.clone(), imports);
+    } catch {
+      // A server that sends another Content-Type than `application/wasm`.
+      result = await WebAssembly.instantiate(await response.arrayBuffer(), imports);
+    }
+  } else {
+    result = await WebAssembly.instantiate(await response.arrayBuffer(), imports);
+  }
+  noteWasmResource(url, timing);
+  return result;
+}
+
+/** The wasm's last byte and transferred size, from Resource Timing, when the browser has them. */
+function noteWasmResource(url: string, timing: Partial<WorkerBootTiming>): void {
+  const entry = performance.getEntriesByName?.(url, 'resource').at(-1) as
+    | PerformanceResourceTiming
+    | undefined;
+  if (!entry || entry.responseEnd <= 0) return;
+  timing.wasmLoaded = performance.timeOrigin + entry.responseEnd;
+  timing.wasmTransferred = entry.transferSize;
 }
 
 function describeBootError(err: unknown, init: EngineWorkerInit): string {

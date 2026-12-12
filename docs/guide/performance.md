@@ -2,6 +2,38 @@
 
 bm-pdf-view is built to stay smooth on documents with thousands of pages — scanned records, long reports, large drawings. Most of it is automatic; this page explains what happens and which knobs exist.
 
+## Start the engine early {#start-early}
+
+The first document of a page load waits for the engine to boot: the worker script and `embedpdf.wasm` (2.5 MB brotli) download, PDFium compiles and starts. With an empty cache that is 150-350 ms on a fast connection and over a second at 20 Mbit/s, mostly the download. A document opened on an engine that is already running only pays for opening and rendering (about 50 ms to page 1 for a small document, measured with the engine alone). So boot the engine **once per session, when the app starts**, not when the user opens their first PDF, and keep that one engine for every document.
+
+With the React items, call `preloadEngine()` from the `pdf-engine` item next to `createRoot` (or once the user has signed in). `<PdfDocument>` uses that shared engine by default:
+
+```ts
+import { preloadEngine } from '@/lib/bm-pdf-view/engine';
+
+void preloadEngine(); // boots the shared engine; resolves when it is up, never rejects
+```
+
+With the full viewer or the engine alone, make the engine at module scope, call `warmup()` and pass the **instance** (the viewer then uses it instead of making its own on every mount):
+
+```tsx
+import { localEngine } from 'bm-pdf-view/engine';
+import { PDFViewer } from '@/components/bm-pdf-view/pdf-viewer';
+
+export const engine = localEngine();
+void engine.warmup(); // at app start
+
+export function Record({ url }: { url: string }) {
+  return <PDFViewer src={url} engine={engine} style={{ height: '100%' }} />;
+}
+```
+
+Opening a viewer later in the session then costs no boot, and closing and reopening documents reuses the same worker and PDFium heap. If you fetch the PDF yourself, start the boot before the fetch, not after it: `warmup()` first, then `fetch`, so the two overlap.
+
+On the second visit the browser serves `embedpdf.wasm` from its HTTP cache and V8 reuses the compiled machine code from its code cache, so the boot is mostly script start. That needs the wasm served from a stable URL with long-lived cache headers and `Content-Type: application/wasm`; see [Self-hosting](/guide/self-hosting#caching).
+
+The boot steps appear in the DevTools Performance panel (Timings track) and in `performance.getEntriesByType('measure')` as `bm-pdf-view:boot`, `bm-pdf-view:worker-script`, `bm-pdf-view:wasm-download` (its `detail.cached` says whether the HTTP cache served it), `bm-pdf-view:wasm-compile`, `bm-pdf-view:wasm-instantiate` and `bm-pdf-view:runtime-init`; `detail.worker` is `primary` for the engine's worker and `reader` for the extra render workers.
+
 ## What the viewer does for you
 
 - **Virtualized pages.** The Stage lays out every page from its size alone and mounts only the pages in (and just around) the viewport. A 5,000-page document costs the same DOM as a 5-page one.
@@ -49,9 +81,7 @@ const engine = localEngine({ renderWorkers: 1 }); // one worker: least memory
 
 **Search on demand.** Search reads the text of every page; it runs only when someone searches, and a new query cancels the old one.
 
-**Self-host and cache the wasm.** `embedpdf.wasm` is about 8.4 MB (3.4 MB gzipped); serve it with long-lived cache headers and compression (it compresses well). See [Self-hosting](/guide/self-hosting).
-
-**Warm up early.** `engine.warmup()` boots the worker and compiles PDFium before the first document opens, for example when the user hovers a "View" button.
+**Self-host and cache the wasm.** `embedpdf.wasm` is about 8.4 MB (3.4 MB gzipped); serve it with long-lived cache headers and compression (it compresses well). See [Self-hosting](/guide/self-hosting#caching).
 
 ## Measuring
 

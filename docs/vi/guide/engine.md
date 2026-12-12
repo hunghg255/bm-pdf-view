@@ -39,7 +39,7 @@ Một document handle gom các dịch vụ của engine: `pages`, `render`, `sea
 | `worker` | Worker của engine: URL cùng origin tới bản sao `embedpdf-worker.js`, hoặc `() => new Worker(...)`. |
 | `encoderWorker` | Worker mã hoá ảnh (ảnh thu nhỏ, xuất ảnh): một URL, hoặc `false` để mã hoá trên luồng chính. |
 | `fallbackFonts` | Font bù cho glyph còn thiếu (ví dụ font CJK). |
-| `defaultFallbackFonts` | Font dự phòng tiếng Hebrew và Ả Rập đi kèm; `false` để bỏ. |
+| `defaultFallbackFonts` | `true` tải font dự phòng tiếng Hebrew và Ả Rập đi kèm (186 KB brotli) khi khởi động. Mặc định `false`: bật nếu tài liệu có chữ Hebrew hoặc Ả Rập không nhúng font, hoặc người dùng gõ các chữ đó vào chú thích hay trường biểu mẫu. |
 | `concurrency` | Số việc gửi trước cho worker (mặc định 2). |
 
 ```ts

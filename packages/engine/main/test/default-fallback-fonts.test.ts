@@ -1,7 +1,7 @@
 /**
  * The fonts the engine comes with for Hebrew and Arabic
- * (`@bm-pdf-view/default-fallback-fonts`): `localEngine()` adds them as fallback
- * fonts, tried after the app's own, unless told not to.
+ * (`@bm-pdf-view/default-fallback-fonts`): `localEngine({ defaultFallbackFonts: true })`
+ * adds them as fallback fonts, tried after the app's own; by default they are left out.
  */
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -35,8 +35,8 @@ async function write(engine: LocalEngine, contents: string) {
 }
 
 describe('the default fallback fonts', () => {
-  test('draw Hebrew and Arabic with no setup, after the app’s own fallbacks', async () => {
-    const engine = localEngine({ runtime: { prefer: 'wasm' } });
+  test('draw Hebrew and Arabic once turned on, after the app’s own fallbacks', async () => {
+    const engine = localEngine({ runtime: { prefer: 'wasm' }, defaultFallbackFonts: true });
     const { doc, missing } = await write(engine, 'שלום مرحبا');
     expect(missing).toBeUndefined();
 
@@ -75,8 +75,8 @@ describe('the default fallback fonts', () => {
     await engine.destroy();
   });
 
-  test('`defaultFallbackFonts: false` leaves them out', async () => {
-    const engine = localEngine({ runtime: { prefer: 'wasm' }, defaultFallbackFonts: false });
+  test('they are left out by default', async () => {
+    const engine = localEngine({ runtime: { prefer: 'wasm' } });
     const { doc, missing } = await write(engine, 'שלום');
     expect(missing).toEqual(['ש', 'ל', 'ו', 'ם']);
     expect((await doc.fonts.list()).fallbacks).toEqual([]);

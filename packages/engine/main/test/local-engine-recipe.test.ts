@@ -145,7 +145,6 @@ describe('localEngine()', () => {
   test('registers `fonts` then `fallbackFonts`, preserving declared order', async () => {
     const engine = localEngine({
       worker: fakeWorker,
-      defaultFallbackFonts: false,
       fonts: [{ key: 'plain', familyName: 'Roboto', data: roboto }],
       fallbackFonts: [
         { key: 'fb-1', familyName: 'Roboto', data: roboto },
@@ -169,7 +168,6 @@ describe('localEngine()', () => {
         worker = new FakeWorker();
         return worker as unknown as Worker;
       },
-      defaultFallbackFonts: false,
       fonts: [{ key: 'brand', familyName: 'Roboto', data: roboto }],
       fallbackFonts: [
         { key: 'first', familyName: 'Roboto', data: roboto },
@@ -197,7 +195,6 @@ describe('localEngine()', () => {
         worker = new FakeWorker();
         return worker as unknown as Worker;
       },
-      defaultFallbackFonts: false,
       fallbackFonts: [{ key: 'boot-font', familyName: 'Roboto', data: roboto }],
     });
 
@@ -222,7 +219,6 @@ describe('localEngine()', () => {
 
     const engine = localEngine({
       worker: fakeWorker,
-      defaultFallbackFonts: false,
       fallbackFonts: [{ key: 'remote', familyName: 'Roboto', url: 'https://example.test/f.ttf' }],
     });
     engine.warmup();
@@ -233,9 +229,10 @@ describe('localEngine()', () => {
     await engine.destroy();
   });
 
-  test('the default fallback fonts come after yours, and `defaultFallbackFonts: false` leaves them out', async () => {
+  test('the default fallback fonts, turned on, come after yours; by default they are left out', async () => {
     let worker!: FakeWorker;
     const engine = localEngine({
+      defaultFallbackFonts: true,
       worker: () => {
         worker = new FakeWorker();
         return worker as unknown as Worker;
@@ -266,7 +263,7 @@ describe('localEngine()', () => {
     ]);
     await engine.destroy();
 
-    const without = localEngine({ worker: fakeWorker, defaultFallbackFonts: false });
+    const without = localEngine({ worker: fakeWorker });
     without.warmup();
     await without.fonts.clearFallbacks();
     expect(without.fonts.list()).toEqual([]);

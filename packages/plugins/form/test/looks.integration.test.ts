@@ -143,8 +143,8 @@ describe('a filled widget looks', () => {
   });
 
   it("in a script its font lacks: the picture until the engine's fonts are found, then drawn in them", async () => {
-    // The recipe's engine: it has the default fallback fonts.
-    const real = localEngine({ runtime: { prefer: 'wasm' } });
+    // The recipe's engine, with the bundled Hebrew and Arabic fallback fonts turned on.
+    const real = localEngine({ runtime: { prefer: 'wasm' }, defaultFallbackFonts: true });
     const held: HeldChange[] = [];
     let holding = false;
     let inner: DocumentHandle | null = null;

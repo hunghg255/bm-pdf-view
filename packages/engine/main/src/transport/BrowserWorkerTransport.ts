@@ -1,9 +1,12 @@
 import type { WirePack, WorkerRequest, WorkerResponse } from '@bm-pdf-view/engine-core/runtime';
 
+import type { WorkerBootTiming } from '../worker/bootstrap';
 import type { Transport } from './Transport';
 
 interface InitReadyMsg {
   kind: 'ready';
+  /** When the worker got through its boot (absent from workers built before it was sent). */
+  timing?: WorkerBootTiming;
 }
 interface InitErrorMsg {
   kind: 'init-error';
@@ -27,8 +30,8 @@ export class WorkerStartError extends Error {}
  * {@link BrowserWorkerTransport.spawn} — otherwise a worker that finishes
  * booting before the first engine operation would hang the handshake forever.
  */
-export function watchWorkerReady(worker: Worker): Promise<void> {
-  return new Promise<void>((resolve, reject) => {
+export function watchWorkerReady(worker: Worker): Promise<WorkerBootTiming | undefined> {
+  return new Promise<WorkerBootTiming | undefined>((resolve, reject) => {
     // The handshake can end three ways, and only one is a message: a worker
     // whose script never runs (bad URL, CSP-rejected, syntax error, module
     // resolution failure) fires `error` instead — without these listeners the
@@ -45,7 +48,7 @@ export function watchWorkerReady(worker: Worker): Promise<void> {
       const data = e.data as InitReadyMsg | InitErrorMsg;
       if (!data || typeof data !== 'object' || !('kind' in data)) return;
       if (data.kind === 'ready') {
-        settle(resolve);
+        settle(() => resolve(data.timing));
       } else if (data.kind === 'init-error') {
         settle(() => reject(new Error(`worker failed to initialize: ${data.error}`)));
       }
@@ -89,11 +92,17 @@ export class BrowserWorkerTransport implements Transport {
    * only when the worker was created in the same tick, where no handshake
    * message can have fired yet.
    */
-  static async spawn(worker: Worker, ready?: Promise<void>): Promise<BrowserWorkerTransport> {
+  static async spawn(
+    worker: Worker,
+    ready?: Promise<WorkerBootTiming | undefined>,
+  ): Promise<BrowserWorkerTransport> {
     const transport = new BrowserWorkerTransport(worker);
-    await (ready ?? watchWorkerReady(worker));
+    transport.bootTiming = await (ready ?? watchWorkerReady(worker));
     return transport;
   }
+
+  /** When the worker got through its boot, as it said with `ready`. */
+  bootTiming: WorkerBootTiming | undefined;
 
   private constructor(private readonly worker: Worker) {
     this.onMessageBound = (e: MessageEvent) => this.handleMessage(e);

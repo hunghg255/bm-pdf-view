@@ -65,7 +65,7 @@ runDocumentFontsConformance(runner, {
   label: 'engine-local (inline transport, wasm runtime)',
   // The recipe's default fallbacks, and Roboto as the app's own fallback font.
   makeEngine: async () => {
-    const engine = await localEngine({ runtime: { prefer: 'wasm' } });
+    const engine = await localEngine({ runtime: { prefer: 'wasm' }, defaultFallbackFonts: true });
     await engine.fonts.register({ key: 'roboto', data: roboto.slice() });
     await engine.fonts.addFallback('roboto');
     return engine;

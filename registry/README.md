@@ -93,7 +93,7 @@ registry dependencies are added with the item.
 | `pdf-commands` | component | Commands and keyboard shortcuts: useCommand(), useCommands(). | `bm-pdf-view` | `pdf-provider` |
 | `pdf-document` | component | &lt;PdfDocument src plugins&gt;: opens one PDF (URL, bytes or File) and renders its children once it is ready. The root of a viewer you compose. | — | `pdf-engine` `pdf-provider` `pdf-utils` |
 | `pdf-download` | component | &lt;PdfDownloadButton&gt;: save the document with the changes made in the viewer. | `lucide-react` | `pdf-toolbar` `use-pdf-document-actions` |
-| `pdf-engine` | lib | sharedEngine(): one local PDFium WebAssembly engine (in a Web Worker) shared by every viewer in the app. | `bm-pdf-view` | — |
+| `pdf-engine` | lib | sharedEngine(): one local PDFium WebAssembly engine (in a Web Worker) shared by every viewer in the app; preloadEngine() boots it at app start. | `bm-pdf-view` | — |
 | `pdf-fonts` | component | Fonts the viewer draws and edits text with: useFonts(), useFontCss(). | `bm-pdf-view` | `pdf-layer-utils` `pdf-provider` |
 | `pdf-form` | component | &lt;FormLayer&gt; (form fields) and useForm(), useFormValue(). | `bm-pdf-view` | `pdf-layer-utils` `pdf-provider` |
 | `pdf-fullscreen` | component | &lt;PdfFullscreenButton target={ref}&gt;. | `lucide-react` | `pdf-toolbar` `use-fullscreen` |
