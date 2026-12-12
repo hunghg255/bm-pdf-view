@@ -63,6 +63,15 @@ import { createSnapshots } from './snapshot';
 import { baseAskWidth, resolveStrategy, type ResolvedStrategy } from './strategy';
 import { TileManager } from './tile-manager';
 
+/**
+ * The most device pixels per PDF point an annotation or form-field picture is drawn at. The
+ * pictures are whole (no tiles), one per item and state, so at a deep zoom each one would be
+ * as large as the engine allows (16 million pixels, 64 MB): zooming an 8-page sample to 6400%
+ * held 1-2 GB of them at once. Past this scale (600% at one device pixel per CSS pixel) they
+ * are stretched instead; the page under them stays sharp through its tiles.
+ */
+export const APPEARANCE_MAX_SCALE = 8;
+
 const RENDER_SCOPE: DocCapability = 'doc.render';
 const THUMBNAIL_SCOPE: DocCapability = 'doc.render.thumbnail';
 const FORMS_SCOPE: DocCapability = 'doc.forms.read';
@@ -818,7 +827,8 @@ export function createRenderController(ctx: PluginContext<RenderState, RenderSet
     reportPicture: pictures.open,
     renderAppearances,
     getKeptAppearances: (family, item) => recentAppearances.of(family, annotationKey(item)),
-    getAppearanceScale: (renderScale) => snapAppearanceScale(renderPolicy(), renderScale),
+    getAppearanceScale: (renderScale) =>
+      snapAppearanceScale(renderPolicy(), Math.min(renderScale, APPEARANCE_MAX_SCALE)),
     onRenderCompleted: renderCompleted.on,
     onRenderFailed: renderFailed.on,
 

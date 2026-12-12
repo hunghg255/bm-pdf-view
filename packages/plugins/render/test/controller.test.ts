@@ -887,3 +887,11 @@ describe('appearance pictures', () => {
     }
   });
 });
+
+describe('appearance scale', () => {
+  it('follows the render scale up to a cap, so a deep zoom never draws whole pictures at full size', async () => {
+    const fixture = await boot();
+    expect(fixture.render.getAppearanceScale(2)).toBe(2);
+    expect(fixture.render.getAppearanceScale(85)).toBe(8);
+  });
+});
