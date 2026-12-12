@@ -14,6 +14,10 @@ Fixtures:
                   scanned medical record. Each page has its OWN image XObject
                   (the JPEG bytes are drawn from a pool of distinct scans), so
                   the renderer decodes every page - no cross-page image reuse.
+  colour-scans-<N>.pdf
+                  N pages of full-page COLOUR scans (A4, 200 dpi RGB JPEG, quality
+                  75): what a colour office scanner produces. A colour page
+                  costs PDFium about 1.6 times a grey one (640 px: 32 vs 20 ms).
   report-<N>.pdf  N pages of text/vector-heavy report (paragraphs, tables, line
                   charts with many segments), built with reportlab.
   mixed.pdf       120 pages mixing sizes: A0 vector drawings, A3 colour scans,
@@ -157,6 +161,20 @@ def gen_scans(path, pages, pool=24):
     w.finish(ids)
 
 
+def gen_colour_scans(path, pages, pool=24):
+    print(f'colour scans: building {pool} distinct scans ...', flush=True)
+    A4 = (595.28, 841.89)
+    color = [fake_scan(1654, 2339, True, 4000 + i, 75) for i in range(pool)]
+    w = PdfWriter(path)
+    ids = []
+    for i in range(pages):
+        jpeg, size, cs = color[i % len(color)]
+        ids.append(add_image_page(w, jpeg, size, cs, A4[0], A4[1], f'Scanned record page {i + 1} MRN-{200000 + i}'))
+        if (i + 1) % 250 == 0:
+            print(f'  {i + 1}/{pages}', flush=True)
+    w.finish(ids)
+
+
 # --------------------------------------------------------------------------- report
 LOREM = ('Patient presented with intermittent chest pain radiating to the left arm. ECG showed sinus rhythm '
          'with occasional premature ventricular contractions. Troponin levels were within normal limits on '
@@ -276,11 +294,13 @@ def main():
     ap.add_argument('--scan-pages', type=int, default=1000)
     ap.add_argument('--report-pages', type=int, default=500)
     ap.add_argument('--mixed-pages', type=int, default=120)
-    ap.add_argument('--only', choices=['scans', 'report', 'mixed'])
+    ap.add_argument('--colour-pages', type=int, default=1000)
+    ap.add_argument('--only', choices=['scans', 'colour', 'report', 'mixed'])
     a = ap.parse_args()
     os.makedirs(OUT, exist_ok=True)
     jobs = {
         'scans': (f'scans-{a.scan_pages}.pdf', lambda p: gen_scans(p, a.scan_pages)),
+        'colour': (f'colour-scans-{a.colour_pages}.pdf', lambda p: gen_colour_scans(p, a.colour_pages)),
         'report': (f'report-{a.report_pages}.pdf', lambda p: gen_report(p, a.report_pages)),
         'mixed': ('mixed.pdf', lambda p: gen_mixed(p, a.mixed_pages)),
     }

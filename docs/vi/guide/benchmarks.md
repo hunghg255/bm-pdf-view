@@ -26,54 +26,68 @@ Bộ đo ghi thời gian khung hình (`requestAnimationFrame`), khung hình làm
 
 | Tài liệu | Chỉ số | bm-pdf-view | EmbedPDF |
 | :-- | :-- | --: | --: |
-| scans-1000.pdf | thời gian tới trang đầu (ms) | 1695 | 1638 |
-| scans-1000.pdf | cuộn nhanh: trang đang thấy còn trống (%) | 0.0 | 71.9 |
-| scans-1000.pdf | cuộn nhanh: khung hình > 16,7 ms (%) | 0.0 | 1.8 |
-| scans-1000.pdf | cuộn nhanh: khung hình p99 (ms) | 16.8 | 33.4 |
-| scans-1000.pdf | cuộn nhanh: khung hình làm việc lâu nhất (ms) | 0.0 | 71.9 |
-| scans-1000.pdf | phóng to: khung hình > 16,7 ms (%) | 3.4 | 1.7 |
-| scans-1000.pdf | phóng to: khung hình p99 (ms) | 33.4 | 33.3 |
-| scans-1000.pdf | thu nhỏ: khung hình > 16,7 ms (%) | 5.2 | 2.2 |
-| scans-1000.pdf | thu nhỏ: khung hình p99 (ms) | 33.4 | 50.0 |
-| scans-1000.pdf | cuộn ngược: thời gian hiện ảnh trang p95 (ms) | 88.7 | 197.3 |
-| scans-1000.pdf | RSS đỉnh (MB) | 2354 | 2044 |
-| scans-1000.pdf | RSS sau GC (MB) | 1712 | 1837 |
-| scans-1000.pdf | JS heap đỉnh (MB) | 284 | 321 |
-| report-500.pdf | thời gian tới trang đầu (ms) | 692 | 715 |
-| report-500.pdf | cuộn nhanh: trang đang thấy còn trống (%) | 0.0 | 52.5 |
-| report-500.pdf | cuộn nhanh: khung hình > 16,7 ms (%) | 0.1 | 1.8 |
-| report-500.pdf | cuộn nhanh: khung hình p99 (ms) | 16.8 | 33.3 |
-| report-500.pdf | cuộn nhanh: khung hình làm việc lâu nhất (ms) | 0.0 | 67.9 |
-| report-500.pdf | phóng to: khung hình > 16,7 ms (%) | 6.0 | 1.1 |
-| report-500.pdf | phóng to: khung hình p99 (ms) | 33.4 | 33.3 |
-| report-500.pdf | thu nhỏ: khung hình > 16,7 ms (%) | 5.2 | 1.7 |
+| scans-1000.pdf | thời gian tới trang đầu (ms) | 1913 | 1634 |
+| scans-1000.pdf | cuộn nhanh: trang đang thấy còn trống (%) | 0.0 | 73.3 |
+| scans-1000.pdf | cuộn nhanh: khung hình > 16,7 ms (%) | 0.1 | 1.4 |
+| scans-1000.pdf | cuộn nhanh: khung hình p99 (ms) | 16.8 | 33.3 |
+| scans-1000.pdf | cuộn nhanh: khung hình làm việc lâu nhất (ms) | 0.0 | 72.3 |
+| scans-1000.pdf | phóng to: khung hình > 16,7 ms (%) | 0.0 | 1.7 |
+| scans-1000.pdf | phóng to: khung hình p99 (ms) | 16.8 | 33.3 |
+| scans-1000.pdf | thu nhỏ: khung hình > 16,7 ms (%) | 0.0 | 2.7 |
+| scans-1000.pdf | thu nhỏ: khung hình p99 (ms) | 16.8 | 33.4 |
+| scans-1000.pdf | cuộn ngược: thời gian hiện ảnh trang p95 (ms) | 77.5 | 205.2 |
+| scans-1000.pdf | RSS đỉnh (MB) | 2317 | 2047 |
+| scans-1000.pdf | RSS sau GC (MB) | 1710 | 1839 |
+| scans-1000.pdf | JS heap đỉnh (MB) | 285 | 315 |
+| report-500.pdf | thời gian tới trang đầu (ms) | 691 | 746 |
+| report-500.pdf | cuộn nhanh: trang đang thấy còn trống (%) | 0.0 | 56.1 |
+| report-500.pdf | cuộn nhanh: khung hình > 16,7 ms (%) | 0.4 | 2.6 |
+| report-500.pdf | cuộn nhanh: khung hình p99 (ms) | 16.8 | 33.4 |
+| report-500.pdf | cuộn nhanh: khung hình làm việc lâu nhất (ms) | 0.0 | 64.1 |
+| report-500.pdf | phóng to: khung hình > 16,7 ms (%) | 0.0 | 1.7 |
+| report-500.pdf | phóng to: khung hình p99 (ms) | 16.8 | 33.3 |
+| report-500.pdf | thu nhỏ: khung hình > 16,7 ms (%) | 1.9 | 2.7 |
 | report-500.pdf | thu nhỏ: khung hình p99 (ms) | 33.4 | 33.4 |
-| report-500.pdf | cuộn ngược: thời gian hiện ảnh trang p95 (ms) | 70.3 | 146.3 |
-| report-500.pdf | RSS đỉnh (MB) | 1702 | 2148 |
-| report-500.pdf | RSS sau GC (MB) | 1063 | 1930 |
-| report-500.pdf | JS heap đỉnh (MB) | 207 | 705 |
-| mixed.pdf | thời gian tới trang đầu (ms) | 740 | 763 |
-| mixed.pdf | cuộn nhanh: trang đang thấy còn trống (%) | 1.7 | 34.4 |
+| report-500.pdf | cuộn ngược: thời gian hiện ảnh trang p95 (ms) | 68.6 | 138.5 |
+| report-500.pdf | RSS đỉnh (MB) | 1847 | 2139 |
+| report-500.pdf | RSS sau GC (MB) | 1059 | 1931 |
+| report-500.pdf | JS heap đỉnh (MB) | 201 | 702 |
+| mixed.pdf | thời gian tới trang đầu (ms) | 726 | 709 |
+| mixed.pdf | cuộn nhanh: trang đang thấy còn trống (%) | 1.3 | 34.0 |
 | mixed.pdf | cuộn nhanh: khung hình > 16,7 ms (%) | 0.0 | 0.4 |
 | mixed.pdf | cuộn nhanh: khung hình p99 (ms) | 16.8 | 16.8 |
-| mixed.pdf | cuộn nhanh: khung hình làm việc lâu nhất (ms) | 0.0 | 63.0 |
-| mixed.pdf | phóng to: khung hình > 16,7 ms (%) | 0.0 | 0.6 |
+| mixed.pdf | cuộn nhanh: khung hình làm việc lâu nhất (ms) | 0.0 | 55.5 |
+| mixed.pdf | phóng to: khung hình > 16,7 ms (%) | 0.0 | 0.0 |
 | mixed.pdf | phóng to: khung hình p99 (ms) | 16.8 | 16.8 |
-| mixed.pdf | thu nhỏ: khung hình > 16,7 ms (%) | 0.0 | 0.0 |
+| mixed.pdf | thu nhỏ: khung hình > 16,7 ms (%) | 0.0 | 0.5 |
 | mixed.pdf | thu nhỏ: khung hình p99 (ms) | 16.8 | 16.8 |
-| mixed.pdf | cuộn ngược: thời gian hiện ảnh trang p95 (ms) | 82.8 | 152.1 |
-| mixed.pdf | RSS đỉnh (MB) | 1285 | 1751 |
-| mixed.pdf | RSS sau GC (MB) | 1061 | 1597 |
-| mixed.pdf | JS heap đỉnh (MB) | 92 | 291 |
+| mixed.pdf | cuộn ngược: thời gian hiện ảnh trang p95 (ms) | 72.3 | 106.0 |
+| mixed.pdf | RSS đỉnh (MB) | 1328 | 1719 |
+| mixed.pdf | RSS sau GC (MB) | 1041 | 1590 |
+| mixed.pdf | JS heap đỉnh (MB) | 95 | 284 |
+| colour-scans-1000.pdf | thời gian tới trang đầu (ms) | 2437 | 2101 |
+| colour-scans-1000.pdf | cuộn nhanh: trang đang thấy còn trống (%) | 0.3 | 89.2 |
+| colour-scans-1000.pdf | cuộn nhanh: khung hình > 16,7 ms (%) | 0.0 | 1.3 |
+| colour-scans-1000.pdf | cuộn nhanh: khung hình p99 (ms) | 16.8 | 33.3 |
+| colour-scans-1000.pdf | cuộn nhanh: khung hình làm việc lâu nhất (ms) | 0.0 | 71.4 |
+| colour-scans-1000.pdf | phóng to: khung hình > 16,7 ms (%) | 0.0 | 0.6 |
+| colour-scans-1000.pdf | phóng to: khung hình p99 (ms) | 16.8 | 16.8 |
+| colour-scans-1000.pdf | thu nhỏ: khung hình > 16,7 ms (%) | 0.0 | 3.3 |
+| colour-scans-1000.pdf | thu nhỏ: khung hình p99 (ms) | 16.8 | 33.3 |
+| colour-scans-1000.pdf | cuộn ngược: thời gian hiện ảnh trang p95 (ms) | 114.6 | 426.8 |
+| colour-scans-1000.pdf | RSS đỉnh (MB) | 2886 | 2084 |
+| colour-scans-1000.pdf | RSS sau GC (MB) | 1903 | 1963 |
+| colour-scans-1000.pdf | JS heap đỉnh (MB) | 366 | 401 |
 
-- **Cuộn:** không có trang trống và không có khung hình dài khi cuộn nhanh, trong khi bản gốc có trang trống ở 35-72% số mẫu.
-- **Bộ nhớ:** RSS sau GC ít hơn 35-45% với tài liệu văn bản và tài liệu trộn. Với tệp scan 274 MB, mức đỉnh cao hơn (thêm một worker PDFium và bản dùng chung của tệp); sau GC thì thấp hơn.
-- **Zoom:** p99 bằng hoặc tốt hơn, nhưng trên máy này 3-6% khung hình khi zoom lâu hơn 16,7 ms, so với 1-2% ở bản gốc.
+- **Cuộn:** không có trang trống và không có khung hình dài khi cuộn nhanh, trong khi bản gốc có trang trống ở 34-89% số mẫu.
+- **Bộ nhớ:** RSS sau GC ít hơn 35-45% với tài liệu văn bản và tài liệu trộn. Với các tệp scan (274 MB và 361 MB), mức đỉnh cao hơn (thêm một worker PDFium và bản dùng chung của tệp); sau GC thì thấp hơn.
+- **Zoom:** 0-2% khung hình khi zoom lâu hơn 16,7 ms, so với 1-3% ở bản gốc; p99 là 16,8 ms ở mọi chỗ trừ lúc thu nhỏ report-500. Trong lúc zoom, các lớp của trang giữ nguyên tỉ lệ và được kéo giãn, rồi vẽ lại một lần khi zoom dừng.
+- **Scan màu:** mỗi trang scan màu tốn PDFium khoảng 1,6 lần một trang scan xám. Trên máy rảnh, cuộn nhanh còn 0,3% trang trống; khi máy đang bận việc khác, con số này tăng mạnh (3-70% trong các lượt đo lúc có một bản build PDFium chạy song song).
 
 ```sh
 pnpm build
 pnpm bench:fixtures
-pnpm bench:browser -- --impl both --pdf scans-1000.pdf,report-500.pdf,mixed.pdf --runs 3
+pnpm bench:browser -- --impl both --pdf scans-1000.pdf,report-500.pdf,mixed.pdf,colour-scans-1000.pdf --runs 3
 ```
 
 ## Engine (Node)
@@ -82,16 +96,18 @@ pnpm bench:browser -- --impl both --pdf scans-1000.pdf,report-500.pdf,mixed.pdf 
 
 | Kịch bản | bm-pdf-view (ms) | EmbedPDF (ms) | Nhanh hơn |
 | :-- | --: | --: | --: |
-| Mở + liệt kê trang (report-500, 13 MB) | 124 (106) | 111 (94) | 0,89x |
-| Mở + liệt kê trang (scans-1000, 274 MB) | 769 (715) | 691 (688) | 0,90x |
-| Thời gian tới trang đầu (mở + trang 1 dạng PNG) | 185 (138) | 168 (163) | 0,91x |
+| Mở + liệt kê trang (report-500, 13 MB) \* | 101 (83) | 102 (86) | 1,01x |
+| Mở + liệt kê trang (scans-1000, 274 MB) \* | 688 (649) | 667 (636) | 0,97x |
+| Thời gian tới trang đầu (mở + trang 1 dạng PNG) \* | 149 (117) | 145 (126) | 0,97x |
 | Vẽ 100 trang văn bản (thô, 640 px) | 956 (902) | 1281 (1130) | 1,34x |
 | Vẽ 50 trang scan (thô, 640 px) | 1017 (962) | 1419 (1418) | 1,39x |
-| Vẽ 50 trang văn bản dạng PNG (640 px) | 1887 (1757) | 1720 (1710) | 0,91x |
+| Vẽ 50 trang văn bản dạng PNG (640 px) \* | 1733 (1599) | 1786 (1695) | 1,03x |
 | Vẽ lại 20 trang sau khi zoom 640 lên 1280 | 371 (359) | 557 (525) | 1,50x |
 | Xem lại 20 trang scan | 141 (138) | 285 (279) | 2,02x |
 | 100 ảnh thu nhỏ (văn bản) | 1846 (1834) | 1856 (1808) | 1,01x |
 | Tìm trong cả 500 trang | 5856 (5752) | 5720 (5584) | 0,98x |
+
+\* Đo lại ở vòng 3 với 14 lượt mỗi bản (hai đợt 7 lượt xen kẽ). Vòng 2 báo các dòng này chậm hơn khoảng 10%, nhưng đó là nhiễu của trung vị 3 lượt trên máy dùng chung. Thời gian mở chủ yếu là khởi động runtime WebAssembly (khoảng 45 ms ở cả hai bản; tệp wasm của bm-pdf-view lớn hơn 6,5%) và chép dữ liệu tệp; PNG chủ yếu là bộ mã hoá PNG bằng JavaScript, giống hệt nhau ở hai bản. Chênh lệch còn lại (0-4% khi mở) nằm trong biên dao động.
 
 ```sh
 pnpm build
@@ -135,5 +151,6 @@ node bench/size/size.mjs     # --pkg <dir> để đo một gói npm đã giải 
 `bench/fixtures/gen.py` sinh các tài liệu (vào `bench/out/fixtures`, đã bị git bỏ qua):
 
 - `scans-<N>.pdf`: N trang ảnh JPEG kiểu scan, mỗi trang một ảnh riêng (`scans-1000.pdf`: 274 MB).
+- `colour-scans-<N>.pdf`: N trang scan màu A4 ở 200 dpi, như máy scan văn phòng màu tạo ra; mỗi trang tốn PDFium khoảng 1,6 lần một trang scan xám (`colour-scans-1000.pdf`: 361 MB). `--only colour` chỉ sinh tệp này.
 - `report-<N>.pdf`: N trang văn bản, bảng và biểu đồ (`report-500.pdf`: 13 MB).
 - `mixed.pdf`: 120 trang trộn bản vẽ vector A0, ảnh scan màu A3 và trang văn bản Letter (9 MB).

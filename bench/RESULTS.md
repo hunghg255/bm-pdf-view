@@ -1,4 +1,4 @@
-# Benchmark results (round 2)
+# Benchmark results (round 3)
 
 Measured on 2026-12-12. How to reproduce each table is under it; the docs page
 [Benchmarks](../docs/guide/benchmarks.md) explains the harnesses.
@@ -21,7 +21,125 @@ Measured on 2026-12-12. How to reproduce each table is under it; the docs page
   earlier on the same host; its upstream numbers agree with the later run
   within noise.
 
-## Viewer in Chromium (`bench/browser/stress.mjs`)
+## Round 3: zoom, deep zoom, colour scans, open time
+
+Same machine and harness as round 2 below. Builds: **upstream**, **round 2**
+(`main` at b96b19b) and **round 3** (`main` after the commits in the next
+table). Median of 3 runs per build, the three builds interleaved run by run,
+each run in a fresh browser. The bracketed numbers are the three runs, so the
+spread is visible; another job (a niced PDFium build) was running on the
+machine during part of the work, which is why every comparison was
+interleaved.
+
+| document | metric | upstream | round 2 | round 3 |
+|---|---|--:|--:|--:|
+| scans-1000.pdf | zoom in: frames > 16.7 ms (%) | 1.7 [1.7 0.6 4.0] | 5.2 [5.2 5.3 1.7] | 0.0 [0.0 0.0 0.0] |
+| scans-1000.pdf | zoom out: frames > 16.7 ms (%) | 2.7 [4.6 2.2 2.7] | 4.7 [2.3 5.2 4.7] | 0.0 [0.6 0.0 0.0] |
+| scans-1000.pdf | zoom in / out: p99 frame (ms) | 33.3 / 33.4 | 33.4 / 33.4 | 16.8 / 16.8 |
+| scans-1000.pdf | fast scroll: blank visible pages (%) | 73.3 | 0.0 | 0.0 |
+| scans-1000.pdf | fast scroll: frames > 16.7 ms (%) | 1.4 | 0.0 | 0.1 |
+| scans-1000.pdf | fast scroll: p99 frame (ms) | 33.3 | 16.8 | 16.8 |
+| scans-1000.pdf | scroll back: page paint p95 (ms) | 205.2 | 84.1 | 77.5 |
+| scans-1000.pdf | time to first page (ms) | 1634 | 1863 | 1913 |
+| scans-1000.pdf | RSS peak / after GC (MB) | 2047 / 1839 | 2324 / 1713 | 2317 / 1710 |
+| scans-1000.pdf | JS heap peak (MB) | 315 | 283 | 285 |
+| report-500.pdf | zoom in: frames > 16.7 ms (%) | 1.7 [2.3 1.7 0.6] | 5.2 [7.0 4.1 5.2] | 0.0 [0.0 0.0 0.0] |
+| report-500.pdf | zoom out: frames > 16.7 ms (%) | 2.7 [2.8 1.6 2.7] | 8.0 [4.6 8.0 9.4] | 1.9 [1.2 1.9 1.9] |
+| report-500.pdf | zoom in / out: p99 frame (ms) | 33.3 / 33.4 | 33.4 / 33.4 | 16.8 / 33.4 |
+| report-500.pdf | fast scroll: blank visible pages (%) | 56.1 | 0.0 | 0.0 |
+| report-500.pdf | fast scroll: frames > 16.7 ms (%) | 2.6 | 0.4 | 0.4 |
+| report-500.pdf | fast scroll: p99 frame (ms) | 33.4 | 16.8 | 16.8 |
+| report-500.pdf | scroll back: page paint p95 (ms) | 138.5 | 76.3 | 68.6 |
+| report-500.pdf | time to first page (ms) | 746 | 713 | 691 |
+| report-500.pdf | RSS peak / after GC (MB) | 2139 / 1931 | 1650 / 1059 | 1847 / 1059 |
+| report-500.pdf | JS heap peak (MB) | 702 | 199 | 201 |
+| mixed.pdf | zoom in / out: frames > 16.7 ms (%) | 0.0 / 0.5 | 0.0 / 0.0 | 0.0 / 0.0 |
+| mixed.pdf | fast scroll: blank visible pages (%) | 34.0 | 1.6 | 1.3 |
+| mixed.pdf | fast scroll: p99 frame (ms) | 16.8 | 16.8 | 16.8 |
+| mixed.pdf | RSS peak / after GC (MB) | 1719 / 1590 | 1256 / 1066 | 1328 / 1041 |
+| mixed.pdf | JS heap peak (MB) | 284 | 96 | 95 |
+| colour-scans-1000.pdf | zoom in / out: frames > 16.7 ms (%) | 0.6 / 3.3 | 3.5 / 2.3 | 0.0 / 0.0 |
+| colour-scans-1000.pdf | fast scroll: blank visible pages (%) | 89.2 [86.5 89.2 89.2] | 0.6 [1.0 0.2 0.6] | 0.3 [0.3 0.1 1.5] |
+| colour-scans-1000.pdf | fast scroll: p99 frame (ms) | 33.3 | 16.8 | 16.8 |
+| colour-scans-1000.pdf | scroll back: page paint p95 (ms) | 426.8 | 118.1 | 114.6 |
+| colour-scans-1000.pdf | time to first page (ms) | 2101 | 2434 | 2437 |
+| colour-scans-1000.pdf | RSS peak / after GC (MB) | 2084 / 1963 | 2891 / 1911 | 2886 / 1903 |
+
+Reproduce with `BENCH_BUILDS=r2=<round-2 build>,r3=<round-3 build> node
+bench/browser/stress.mjs --impl upstream,r2,r3 --runs 3 --pdf
+scans-1000.pdf,report-500.pdf,mixed.pdf,colour-scans-1000.pdf`.
+
+Zoom frames are now at or below upstream on every document. Fast scroll did
+not move. Memory: RSS after GC is equal or lower. Peak RSS is within the
+run-to-run spread on scans-1000 and colour-scans, but higher on report-500
+(runs 1650 / 1884 / 1464 MB for round 2, 1889 / 1847 / 1646 for round 3) and
+mixed (1256 / 1311 / 1244 against 1314 / 1358 / 1328). The peaks happen during
+fast scroll, not zoom. This is probably noise but could be a 5-10% rise; it
+was not tracked down.
+
+### What changed in round 3
+
+The zoom cost was in Chromium's compositor, not in JavaScript. Traces
+(`bench/browser/profile-zoom.mjs`, Chromium tracing through Playwright) of a
+3 s zoom on report-500 showed the compositor thread spending 790-960 ms in
+`SoftwareRenderer::DoDrawQuad` for round 2, against 80-190 ms for upstream.
+Without a GPU, every canvas is a texture layer that viz scales and blends in
+software each frame. Mid-zoom, a page was 2-4 generations of tiles over the
+base picture, over the page box, all blended. Upstream's `<img>` elements
+are rasterized into tiles once, and viz copies those 1:1.
+
+| commit | change | measured effect |
+|---|---|---|
+| 255c2e9 | Picture and tile canvases are opaque (`bitmaprenderer` with `alpha: false`): no blending, and the compositor culls what they cover | DoDrawQuad in the trace 790-960 -> about 210 ms. Interleaved 2 runs against round 2: scans zoom in 6.5 -> 0.0%, zoom out 6.9 -> 1.1%; report zoom in 22.1 -> 2.9%, zoom out 18.1 -> 9.4% (on a loaded machine) |
+| e69fa52 | While the zoom moves, page layers keep their last resting scale and the page box stretches them with CSS `zoom` (a `transform` forced an extra offscreen pass). Layers do not re-render, tiles are not planned, and one redraw happens 150 ms after the zoom stops. The stage exposes `isCameraResting()`; demands carry `settled` | Trace main-thread busy time 1860-1900 -> about 1050 ms, compositor 730-760 -> 470-490 ms. 5 interleaved runs on report: zoom out 2.3 -> 1.9%, zoom in 0.0 both |
+| 4f18789 | Annotation and form-field pictures are capped at 8 device pixels per point (600%) | Zooming sample.pdf to 6400%: JS heap peak 2.2 GB -> 33 MB |
+
+**Deep zoom memory.** The device benchmark saw the main-thread heap grow from
+about 22 MB to 1.1-1.7 GB when sample.pdf was zoomed to 64x. The cause was the
+annotation layer: each page's appearance pictures are whole rasters at the
+page scale, and at 64x the engine returned 20-30 pictures of 40-64 MB each
+(the engine caps one picture at 16M pixels). The page picture itself was
+already tiled. With the cap, appearances beyond 600% are drawn from the
+600% raster and stretched. Text in widgets gets softer past 600%, but the
+page content under it stays sharp.
+
+**Colour scans.** `python3 bench/fixtures/gen.py --only colour` writes
+colour-scans-1000.pdf (361 MB, A4 RGB JPEG at quality 75). In Node a colour
+page costs PDFium 32.2 ms at 640 px against 19.6 ms for a grey one (at
+160 px: 14.8 against 10.1, so a low-resolution first pass would gain little).
+In the viewer, fast scroll was 0.3% blank on a quiet machine (table above).
+In earlier runs, while the PDFium build was using the cores, it went from 3%
+to 70% blank for both round 2 and round 3. The colour case is limited by
+decode throughput, and it degrades with load. Round 3 does not change it.
+
+**Open time.** Round 2 reported open, time to first page and PNG as about 10%
+slower than upstream in Node. Measured again with 7 interleaved runs, twice:
+
+| scenario | run A ours / upstream (ms) | run B ours / upstream (ms) |
+|---|--:|--:|
+| open + list pages (report-500) | 94.5 / 101.8 | 106.6 / 102.1 |
+| open + list pages (scans-1000) | 692.6 / 665.0 | 679.4 / 669.8 |
+| time to first page | 148.6 / 148.7 | 149.1 / 140.8 |
+| 50 text pages as PNG | 1760 / 1802 | 1728 / 1730 |
+
+At the wasm level (`node scripts/pdfium/bench.mjs compare`, 5 rounds) opening
+a document takes about 1 ms on both builds, and instantiating the runtime takes
+45.5 ms for ours against 43.1 ms. Our wasm is 6.5% larger (8.44 MB against
+7.92 MB). Open + list is mostly runtime boot and copying the bytes into the
+heap. PNG output is mostly the JavaScript PNG encoder (about 25 ms a page
+against about 9.5 ms of rendering), and that code is the same in both. The
+10% from round 2 came from 3-run medians on a shared machine. What remains is
+0-4% on open (runtime instantiation and the larger wasm), which is within
+the spread. Nothing was changed.
+
+### Not done
+
+- The toolbar re-renders on every kernel change. That is cheap at this size
+  and did not show in the zoom traces, so it was left alone.
+- Colour-scan fast scroll under CPU load (above).
+- The possible peak-RSS rise on report-500 and mixed (above).
+
+## Round 2: viewer in Chromium (`bench/browser/stress.mjs`)
 
 Each run opens the real viewer (the snippet build), waits for page 1, then:
 scrolls at 3,000 px/s for 6 s, waits 1.5 s, scrolls at 15,000 px/s for 6 s
@@ -117,7 +235,7 @@ the numbers are in the commit messages.
 | f570972 | Canvases show bitmaps through the `bitmaprenderer` context | report-500 zoom-out frames over 16.7 ms 12.1% -> 5.9%; RSS peak -650 MB |
 | (this commit) | Readers start only for documents of 4 MB or more | the 8-page sample downloads the wasm once, not twice |
 
-## Engine in Node (`pnpm bench`)
+## Round 2: engine in Node (`pnpm bench`)
 
 `UPSTREAM_ROOT=<upstream checkout> node bench/node/bench.mjs --runs 3`.
 Each engine runs PDFium in the calling thread with its own runtime package,
@@ -138,7 +256,8 @@ runs, implementations alternating.
 | search "stress" in 500 pages | 5856 (5752) | 5720 (5584) | 0.98x |
 
 Open, time to first page and PNG output are about 10% slower than upstream
-here; not investigated in this round. Renders are 1.3-2x faster.
+here. Round 3 measured this again with more runs and found it within noise
+(see "Open time" above). Renders are 1.3-2x faster.
 
 ## Bundle size (`bench/size/size.mjs`)
 
