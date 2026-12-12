@@ -50,8 +50,10 @@ import type { EventHook } from '@bm-pdf-view/core';
 import {
   afterPresented,
   bindPaintedCanvas,
-  drawBitmap,
+  bitmapRendererOf,
+  presentBitmap,
   type CanvasImageSource,
+  type PictureBitmap,
   pageLayersOf,
   pictureBitmap,
   partsDrawnTwice,
@@ -275,9 +277,28 @@ function RasterLayer({
       const kept = render.peekPlaceholder(page.ref, { scale, ...layers }) as CanvasImageSource | null;
       const bitmap = kept?.source?.kind === 'bitmap' ? kept.source.bitmap : undefined;
       if (bitmap && bitmap.width > 0) {
+        const show = (picture: PictureBitmap) => {
+          let taken = false;
+          try {
+            // Only while nothing better came meanwhile.
+            if (!controller.signal.aborted && shown.dataset.painted === 'false') {
+              taken = presentBitmap(shown, picture);
+              shown.dataset.painted = 'placeholder';
+            }
+          } finally {
+            if (picture.owned && !taken) picture.bitmap.close();
+          }
+        };
         try {
-          drawBitmap(shown, bitmap);
-          shown.dataset.painted = 'placeholder';
+          if (bitmapRendererOf(shown)) {
+            // The renderer takes the bitmap it shows: give it a copy of the kept one.
+            createImageBitmap(bitmap).then(
+              (copy) => show({ bitmap: copy, owned: true }),
+              () => {},
+            );
+          } else {
+            show({ bitmap, owned: false });
+          }
         } catch {
           // Closed meanwhile (evicted): the page shows nothing until its own picture.
         }
@@ -304,16 +325,21 @@ function RasterLayer({
         // Decoded already (the 'bitmap' format: made in the engine's worker),
         // or decoded off the main thread from its bytes. The canvas keeps the
         // old picture until the new one is drawn over it, in one task.
-        const { bitmap, owned } = await pictureBitmap(image, controller.signal);
+        // A canvas with a bitmap renderer takes the bitmap it shows (no copy
+        // at the next commit): it gets its own copy of a shared one.
         const canvas = ref.current;
+        const picture = await pictureBitmap(image, controller.signal, {
+          copy: canvas !== null && bitmapRendererOf(canvas) !== null,
+        });
+        let taken = false;
         try {
           if (controller.signal.aborted || !canvas) return;
-          drawBitmap(canvas, bitmap);
+          taken = presentBitmap(canvas, picture);
           canvas.dataset.painted = 'true';
           drawnScale.current = scale;
           onDrawn.current?.();
         } finally {
-          if (owned) bitmap.close();
+          if (picture.owned && !taken) picture.bitmap.close();
         }
       } catch (error) {
         // Aborted (camera moved / unmounted), or the render failed: the page can't show.

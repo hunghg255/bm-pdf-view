@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { bindPaintedCanvas, drawBitmap, pictureBitmap } from '../src/painted-canvas';
+import {
+  bindPaintedCanvas,
+  bitmapRendererOf,
+  drawBitmap,
+  pictureBitmap,
+  presentBitmap,
+} from '../src/painted-canvas';
 
 /** A canvas whose 2d context records what it drew. */
 function fakeCanvas() {
@@ -107,6 +113,83 @@ describe('bindPaintedCanvas', () => {
     expect(canvas.style.visibility).toBe('hidden');
     expect(onUnpainted).toHaveBeenCalledTimes(1);
     expect(picture.close).not.toHaveBeenCalled(); // the engine's: cached, not ours to close
+    vi.unstubAllGlobals();
+  });
+});
+
+/** A canvas with a bitmap renderer, which records the bitmaps it was given. */
+function rendererCanvas() {
+  const given: unknown[] = [];
+  const asked: string[] = [];
+  const renderer = { transferFromImageBitmap: vi.fn((b: unknown) => given.push(b)) };
+  const canvas = {
+    width: 0,
+    height: 0,
+    style: { visibility: '' },
+    getContext: (kind: string) => {
+      asked.push(kind);
+      return kind === 'bitmaprenderer' ? renderer : null;
+    },
+  };
+  return { canvas: canvas as unknown as HTMLCanvasElement, given, asked };
+}
+
+describe('the bitmap renderer path', () => {
+  it('hands an owned bitmap to the canvas, which takes it, and never asks for a 2d context', () => {
+    const { canvas, given, asked } = rendererCanvas();
+    expect(bitmapRendererOf(canvas)).not.toBeNull();
+    const own = bitmap();
+    expect(presentBitmap(canvas, { bitmap: own, owned: true })).toBe(true);
+    expect(given).toEqual([own]);
+    expect([canvas.width, canvas.height]).toEqual([4, 3]);
+    // A shared bitmap cannot be given away.
+    expect(presentBitmap(canvas, { bitmap: bitmap(), owned: false })).toBe(false);
+    expect(given).toHaveLength(1);
+    expect(asked).toEqual(['bitmaprenderer']);
+  });
+
+  it('draws with 2d where there is no bitmap renderer', () => {
+    const { canvas, drawn } = fakeCanvas();
+    // The 2d fake answers every kind with its 2d context, which has no transferFromImageBitmap.
+    expect(bitmapRendererOf(canvas)).toBeNull();
+    const shared = bitmap(8, 6);
+    expect(presentBitmap(canvas, { bitmap: shared, owned: false })).toBe(false);
+    expect(drawn).toEqual([shared]);
+    expect(canvas.width).toBe(8);
+  });
+
+  it("copies the engine's shared bitmap when asked, and owns the copy", async () => {
+    const own = bitmap();
+    const copy = bitmap();
+    const create = vi.fn(async () => copy);
+    vi.stubGlobal('createImageBitmap', create);
+    const result = await pictureBitmap(
+      { source: { kind: 'bitmap', bitmap: own }, objectUrl: vi.fn() } as never,
+      new AbortController().signal,
+      { copy: true },
+    );
+    expect(create).toHaveBeenCalledWith(own);
+    expect(result).toEqual({ bitmap: copy, owned: true });
+    vi.unstubAllGlobals();
+  });
+
+  it('binds a tile canvas through the renderer: the copy is given, never closed', async () => {
+    const { canvas, given } = rendererCanvas();
+    const own = bitmap();
+    const copy = bitmap();
+    vi.stubGlobal('createImageBitmap', async () => copy);
+    vi.stubGlobal('requestAnimationFrame', () => 0);
+    vi.stubGlobal('cancelAnimationFrame', () => {});
+    const unbind = bindPaintedCanvas(
+      canvas,
+      { source: { kind: 'bitmap', bitmap: own }, objectUrl: vi.fn() } as never,
+      { onPainted: () => {}, onUnpainted: () => {} },
+    );
+    await vi.waitFor(() => expect(given).toEqual([copy]));
+    expect(canvas.style.visibility).toBe('visible');
+    expect(copy.close).not.toHaveBeenCalled();
+    expect(own.close).not.toHaveBeenCalled();
+    unbind();
     vi.unstubAllGlobals();
   });
 });

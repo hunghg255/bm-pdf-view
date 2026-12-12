@@ -24,14 +24,26 @@ export interface PictureBitmap {
 
 /**
  * The picture as an `ImageBitmap`: its own when the engine decoded it, else
- * decoded from its bytes (off the main thread). Rejects when `signal` aborts.
+ * decoded from its bytes (off the main thread). With `copy`, the engine's own
+ * bitmap (shared: the raster store keeps it) is copied, so the caller owns
+ * the result and can hand it to a canvas's bitmap renderer. Rejects when
+ * `signal` aborts.
  */
 export async function pictureBitmap(
   image: CanvasImageSource,
   signal: AbortSignal,
+  options: { copy?: boolean } = {},
 ): Promise<PictureBitmap> {
   const own = image.source?.kind === 'bitmap' ? image.source.bitmap : undefined;
-  if (own) return { bitmap: own, owned: false };
+  if (own) {
+    if (!options.copy) return { bitmap: own, owned: false };
+    const copy = await createImageBitmap(own);
+    if (signal.aborted) {
+      copy.close();
+      throw signal.reason;
+    }
+    return { bitmap: copy, owned: true };
+  }
   let blob: Blob;
   if (image.blob) {
     blob = await image.blob().abortWith(signal);
@@ -67,6 +79,57 @@ export function drawBitmap(canvas: HTMLCanvasElement, bitmap: ImageBitmap): void
   context.globalCompositeOperation = 'source-over';
 }
 
+const renderers = new WeakMap<HTMLCanvasElement, ImageBitmapRenderingContext | null>();
+
+/**
+ * The canvas's `bitmaprenderer` context, where the browser has one; null
+ * where it has none, or the canvas already drew with another context.
+ *
+ * A canvas drawn with a 2D context copies its pixels into a new compositor
+ * resource at every commit after a draw: measured at 20-27 ms per frame while
+ * a zoom resized freshly drawn pages and tiles. `transferFromImageBitmap`
+ * hands the bitmap itself to the compositor instead. Asked before any other
+ * context, once per canvas.
+ */
+export function bitmapRendererOf(canvas: HTMLCanvasElement): ImageBitmapRenderingContext | null {
+  let renderer = renderers.get(canvas);
+  if (renderer === undefined) {
+    renderer = null;
+    try {
+      const context = canvas.getContext('bitmaprenderer') as ImageBitmapRenderingContext | null;
+      if (context && typeof context.transferFromImageBitmap === 'function') renderer = context;
+    } catch {
+      // No bitmap renderer: draw with 2D.
+    }
+    renderers.set(canvas, renderer);
+  }
+  return renderer;
+}
+
+/**
+ * Show `picture` on the whole canvas, sizing it to the picture. An owned
+ * bitmap goes to the canvas's bitmap renderer when it has one, which takes
+ * it (no copy, at the draw or at the commit); any other is drawn with 2D.
+ * Returns whether the canvas took the bitmap: the caller then must not use
+ * or close it.
+ */
+export function presentBitmap(canvas: HTMLCanvasElement, picture: PictureBitmap): boolean {
+  const renderer = bitmapRendererOf(canvas);
+  if (renderer) {
+    // A shared bitmap cannot be given away; callers copy first (`pictureBitmap({ copy })`).
+    if (!picture.owned) return false;
+    // The renderer shows the bitmap at its own size but leaves the canvas's
+    // width and height as they were: size them first, as the 2D path does,
+    // so code that reads them (and a resize, which may clear) sees the picture.
+    if (canvas.width !== picture.bitmap.width) canvas.width = picture.bitmap.width;
+    if (canvas.height !== picture.bitmap.height) canvas.height = picture.bitmap.height;
+    renderer.transferFromImageBitmap(picture.bitmap);
+    return true;
+  }
+  drawBitmap(canvas, picture.bitmap);
+  return false;
+}
+
 /**
  * {@link bindPaintedImage} for a canvas: hidden until the picture is drawn,
  * `onPainted` after a frame presented it, and `onUnpainted` when unbound after
@@ -81,19 +144,21 @@ export function bindPaintedCanvas(
   let cancelFrames: (() => void) | undefined;
   let painted = false;
   canvas.style.visibility = 'hidden';
-  void pictureBitmap(image, controller.signal).then(
-    ({ bitmap, owned }) => {
+  const copy = bitmapRendererOf(canvas) !== null;
+  void pictureBitmap(image, controller.signal, { copy }).then(
+    (picture) => {
       if (controller.signal.aborted) {
-        if (owned) bitmap.close();
+        if (picture.owned) picture.bitmap.close();
         return;
       }
+      let taken = false;
       try {
-        drawBitmap(canvas, bitmap);
+        taken = presentBitmap(canvas, picture);
       } catch {
         // A bitmap closed meanwhile: stay hidden; the retained coverage stays.
         return;
       } finally {
-        if (owned) bitmap.close();
+        if (picture.owned && !taken) picture.bitmap.close();
       }
       canvas.style.visibility = 'visible';
       cancelFrames = afterPresented(() => {
