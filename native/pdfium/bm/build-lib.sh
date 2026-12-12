@@ -21,7 +21,9 @@
 #                    size is not a multiple of the MCU (with an exact edge; the
 #                    one change that is not pixel-identical; see README).
 #   BM_JPX_EDGE=0    leave out the fix for JPX images drawn at reduced
-#                    resolution (their last column/row was dropped; see README).
+#                    resolution (their edges did not match a full decode: the
+#                    last column/row was dropped, and the reduced samples are
+#                    not area means; see README).
 # BM_CFLAGS="" BM_PATCH_DEPS=0 BM_PATCH_SRC=0 BM_JPEG_REDUCED=0 BM_JPX_EDGE=0
 # reproduces the upstream release library byte for byte.
 #

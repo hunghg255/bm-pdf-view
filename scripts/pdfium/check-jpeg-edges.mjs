@@ -2,7 +2,8 @@
 // Edge checks for reduced-size JPEG decoding, on the fixtures written by
 // make-edge-fixtures.py.
 //
-//   node scripts/pdfium/check-jpeg-edges.mjs [--scales 1,2,0.2] name=lib-dir ...
+//   node scripts/pdfium/check-jpeg-edges.mjs [--scales 1,2,0.2] [--jpx-scales 1,2,0.5,0.2,0.1] \
+//        name=lib-dir ...
 //
 // The first runtime is the reference (normally the stock one, which decodes
 // these non-MCU-aligned images at full resolution).
@@ -24,6 +25,12 @@
 //   last column/row there too, so this one is judged inside each runtime: the
 //   right edge against the left, the bottom against the top (the frame is the
 //   same on every side).
+// - edge-jpx-twin.pdf: each JPX page against its twin, the same decoded pixels
+//   as a lossless Flate image (never decoded at reduced resolution): the JPX
+//   page must match the full decode scaled down by the same runtime. Reported:
+//   the largest difference of the mean luminance of the two outermost device
+//   rows/columns on each side, the largest pixel difference in the outer 3 px,
+//   and the PSNR inside them. The JPX sections use --jpx-scales.
 
 import path from 'node:path';
 import { readFileSync } from 'node:fs';
@@ -38,6 +45,7 @@ const opt = (k, d) => {
   return i >= 0 ? argv[i + 1] : d;
 };
 const scales = opt('scales', '1,2,0.2').split(',').map(Number);
+const jpxScales = opt('jpx-scales', '1,2,0.5,0.2,0.1').split(',').map(Number);
 const runtimes = argv
   .filter((a) => a.includes('='))
   .map((a) => {
@@ -47,7 +55,7 @@ const runtimes = argv
 for (const r of runtimes) r.m = (await loadRuntime(r.dir)).m;
 
 const lum = (px, i) => (px[i] + px[i + 1] + px[i + 2]) / 3;
-function edges({ width: w, height: h, pixels: px }) {
+function edges({ width: w, height: h, pixels: px }, k = 0) {
   const row = (y) => {
     let s = 0;
     for (let x = 0; x < w; x++) s += lum(px, (y * w + x) * 4);
@@ -58,7 +66,7 @@ function edges({ width: w, height: h, pixels: px }) {
     for (let y = 0; y < h; y++) s += lum(px, (y * w + x) * 4);
     return s / h;
   };
-  return { top: row(0), bottom: row(h - 1), left: col(0), right: col(w - 1) };
+  return { top: row(k), bottom: row(h - 1 - k), left: col(k), right: col(w - 1 - k) };
 }
 function diff(a, b, w, x1, y1) {
   // a, b: same-size renders of width w; compare [0, x1) x [0, y1).
@@ -148,7 +156,7 @@ let wJpx = [];
   console.log(`|---|---|${runtimes.map(() => '---|').join('')}`);
   wJpx = runtimes.map(() => 0);
   for (let p = 0; p < docs[0].pages; p++) {
-    for (const s of scales) {
+    for (const s of jpxScales) {
       const cells = runtimes.map((r, k) => {
         const e = edges(renderPage(r.m, docs[k].doc, p, s, true));
         const asym = Math.max(Math.abs(e.right - e.left), Math.abs(e.bottom - e.top));
@@ -160,6 +168,60 @@ let wJpx = [];
   }
   docs.forEach((d) => d.close());
 }
+let wTwin = [];
+{
+  const bytes = readFileSync(path.join(fixtures, 'edge-jpx-twin.pdf'));
+  const docs = runtimes.map((r) => openDoc(r.m, bytes));
+  console.log('\n### JPEG 2000 against the full decode scaled down (edge-jpx-twin.pdf)\n');
+  console.log(`| pages | scale | ${runtimes.map((r) => `${r.name} edge rows max delta, outer 3 px max, inner max / PSNR`).join(' | ')} |`);
+  console.log(`|---|---|${runtimes.map(() => '---|').join('')}`);
+  wTwin = runtimes.map(() => ({ rows: 0, outer: 0 }));
+  const sides = ['top', 'bottom', 'left', 'right'];
+  for (let p = 0; p + 1 < docs[0].pages; p += 2) {
+    for (const s of jpxScales) {
+      const cells = runtimes.map((r, k) => {
+        const a = renderPage(r.m, docs[k].doc, p, s, true);
+        const b = renderPage(r.m, docs[k].doc, p + 1, s, true);
+        let rows = 0;
+        for (const ring of [0, 1]) {
+          const ea = edges(a, ring);
+          const eb = edges(b, ring);
+          rows = Math.max(rows, ...sides.map((d) => Math.abs(ea[d] - eb[d])));
+        }
+        const { width: w, height: h } = a;
+        let outer = 0;
+        let sq = 0;
+        let n = 0;
+        let inner = 0;
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            const i = (y * w + x) * 4;
+            const edge = x < 3 || y < 3 || x >= w - 3 || y >= h - 3;
+            for (let c = 0; c < 3; c++) {
+              const d = Math.abs(a.pixels[i + c] - b.pixels[i + c]);
+              if (edge) outer = Math.max(outer, d);
+              else {
+                inner = Math.max(inner, d);
+                sq += d * d;
+                n++;
+              }
+            }
+          }
+        }
+        wTwin[k].rows = Math.max(wTwin[k].rows, rows);
+        wTwin[k].outer = Math.max(wTwin[k].outer, outer);
+        return `${f1(rows)}, ${outer}, ${inner} / ${fp(sq ? 10 * Math.log10((255 * 255 * n) / sq) : Infinity)}`;
+      });
+      console.log(`| ${p + 1}-${p + 2} | ${s} | ${cells.join(' | ')} |`);
+    }
+  }
+  docs.forEach((d) => d.close());
+}
+console.log(
+  `\nworst JPX edge vs the full decode: ${runtimes
+    .map((r, k) => `${r.name} edge rows ${f1(wTwin[k].rows)}, outer 3 px ${wTwin[k].outer}`)
+    .join('; ')} (0-255)`,
+);
 console.log(
   `\nworst JPX frame asymmetry: ${runtimes.map((r, k) => `${r.name} ${f1(wJpx[k])}`).join(', ')} (0-255)`,
 );

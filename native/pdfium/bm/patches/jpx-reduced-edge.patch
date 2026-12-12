@@ -1,33 +1,380 @@
 diff --git a/core/fpdfapi/page/cpdf_dib.cpp b/core/fpdfapi/page/cpdf_dib.cpp
-index d872ad6..58b14f4 100644
+index d872ad6..cbf2d00 100644
 --- a/core/fpdfapi/page/cpdf_dib.cpp
 +++ b/core/fpdfapi/page/cpdf_dib.cpp
-@@ -670,6 +670,8 @@ RetainPtr<CFX_DIBitmap> CPDF_DIB::LoadJpxBitmap(
+@@ -41,6 +41,7 @@
+ #include "core/fxcrt/check_op.h"
+ #include "core/fxcrt/data_vector.h"
+ #include "core/fxcrt/fx_2d_size.h"
++#include "core/fxcrt/fx_ceil_div.h"
+ #include "core/fxcrt/fx_safe_types.h"
+ #include "core/fxcrt/numerics/safe_conversions.h"
+ #include "core/fxcrt/span_util.h"
+@@ -139,6 +140,147 @@ CJPX_Decoder::ColorSpaceOption ColorSpaceOptionFromColorSpace(
+   return CJPX_Decoder::ColorSpaceOption::kNormal;
+ }
+ 
++// bm-pdf-view(fix): exact edges for JPX images decoded at a reduced resolution
++// level; see CPDF_DIB::LoadJpxBitmap().
++
++// Width, in reduced pixels, of the zone redone along each side. OpenJPEG's
++// reduced samples are low-pass wavelet coefficients: the boundary extension
++// reaches about 4 of them in from each side (the 9/7 filter's half-length),
++// and the zone also covers what the stretcher reads next to them.
++constexpr int kJpxEdgeZone = 8;
++
++struct JpxBoxTap {
++  int first;                      // first source pixel
++  std::vector<uint32_t> weights;  // one per source pixel from `first`
++};
++
++// The source pixels under output pixel `i` when `n` output pixels cover
++// `extent` source pixels evenly, as PDFium draws them: the overlap of each
++// [s, s + 1) with [i * extent / n, (i + 1) * extent / n), in units of 1/n
++// source pixel. The weights of one output pixel add up to `extent`.
++JpxBoxTap JpxBoxTapFor(int i, int n, int extent) {
++  const int64_t lo = int64_t{i} * extent;
++  const int64_t hi = lo + extent;
++  JpxBoxTap tap;
++  tap.first = static_cast<int>(lo / n);
++  const int end = static_cast<int>((hi + n - 1) / n);
++  for (int s = tap.first; s < end; ++s) {
++    const int64_t a = std::max<int64_t>(lo, int64_t{s} * n);
++    const int64_t b = std::min<int64_t>(hi, int64_t{s + 1} * n);
++    tap.weights.push_back(static_cast<uint32_t>(b - a));
++  }
++  return tap;
++}
++
++// Decodes source pixels [x0, x1) x [y0, y1) of the image at full resolution,
++// laid out as the main decode (same format, channel order and bytes per
++// pixel).
++RetainPtr<CFX_DIBitmap> DecodeJpxArea(pdfium::span<const uint8_t> src_span,
++                                      CJPX_Decoder::ColorSpaceOption option,
++                                      const JpxDecodeConversion& conversion,
++                                      bool packed,
++                                      uint32_t channels,
++                                      uint32_t components,
++                                      int x0,
++                                      int y0,
++                                      int x1,
++                                      int y1) {
++  std::unique_ptr<CJPX_Decoder> decoder = CJPX_Decoder::Create(
++      src_span, option, /*resolution_levels_to_skip=*/0, /*strict_mode=*/true);
++  if (!decoder || !decoder->HasFullResolutionComponents()) {
++    return nullptr;
++  }
++  const CJPX_Decoder::ImageArea area = decoder->GetImageArea();
++  decoder->SetDecodeArea(area.x0 + x0, area.y0 + y0, area.x0 + x1,
++                         area.y0 + y1);
++  if (!decoder->StartDecode()) {
++    return nullptr;
++  }
++  const CJPX_Decoder::JpxImageInfo info = decoder->GetInfo();
++  if (info.width != static_cast<uint32_t>(x1 - x0) ||
++      info.height != static_cast<uint32_t>(y1 - y0) ||
++      info.channels != channels) {
++    return nullptr;
++  }
++  const uint32_t width =
++      packed ? fxcrt::CeilDiv(info.width * info.channels, 3u) : info.width;
++  auto bitmap = pdfium::MakeRetain<CFX_DIBitmap>();
++  if (!bitmap->Create(width, info.height, conversion.format())) {
++    return nullptr;
++  }
++  if (!decoder->Decode(bitmap->GetWritableBuffer(), bitmap->GetPitch(),
++                       conversion.swap_rgb(), components)) {
++    return nullptr;
++  }
++  return bitmap;
++}
++
++// Replaces the pixels [zx0, zx1) x [zy0, zy1) of `reduced` (n_w x n_h pixels
++// of `bpp` bytes, drawn over full_w x full_h source pixels) with the area
++// mean of the source pixels each one covers. `full` holds the source pixels
++// from (sx0, sy0) on.
++void FillJpxZone(CFX_DIBitmap* reduced,
++                 int zx0,
++                 int zx1,
++                 int zy0,
++                 int zy1,
++                 int n_w,
++                 int n_h,
++                 int full_w,
++                 int full_h,
++                 const CFX_DIBitmap* full,
++                 int sx0,
++                 int sy0,
++                 int bpp) {
++  const size_t row_len = static_cast<size_t>(zx1 - zx0) * bpp;
++  std::vector<JpxBoxTap> cols;
++  cols.reserve(zx1 - zx0);
++  for (int x = zx0; x < zx1; ++x) {
++    cols.push_back(JpxBoxTapFor(x, n_w, full_w));
++  }
++  // Horizontal pass over the source rows the zone covers (sums of weight
++  // full_w), then vertical (weight full_h).
++  const int r0 = static_cast<int>(int64_t{zy0} * full_h / n_h);
++  const int r1 = static_cast<int>((int64_t{zy1} * full_h + n_h - 1) / n_h);
++  std::vector<uint32_t> rows(static_cast<size_t>(r1 - r0) * row_len);
++  for (int r = r0; r < r1; ++r) {
++    pdfium::span<const uint8_t> src = full->GetScanline(r - sy0);
++    pdfium::span<uint32_t> out =
++        pdfium::span(rows).subspan(static_cast<size_t>(r - r0) * row_len,
++                                   row_len);
++    for (size_t i = 0; i < cols.size(); ++i) {
++      const JpxBoxTap& tap = cols[i];
++      for (size_t k = 0; k < tap.weights.size(); ++k) {
++        const uint32_t w = tap.weights[k];
++        const size_t s = static_cast<size_t>(tap.first + k - sx0) * bpp;
++        for (int c = 0; c < bpp; ++c) {
++          out[i * bpp + c] += w * src[s + c];
++        }
++      }
++    }
++  }
++  const uint64_t total = uint64_t{static_cast<uint32_t>(full_w)} *
++                         static_cast<uint32_t>(full_h);
++  std::vector<uint64_t> acc(row_len);
++  for (int y = zy0; y < zy1; ++y) {
++    const JpxBoxTap tap = JpxBoxTapFor(y, n_h, full_h);
++    std::ranges::fill(acc, 0);
++    for (size_t k = 0; k < tap.weights.size(); ++k) {
++      const uint64_t w = tap.weights[k];
++      pdfium::span<const uint32_t> row = pdfium::span(rows).subspan(
++          static_cast<size_t>(tap.first + k - r0) * row_len, row_len);
++      for (size_t j = 0; j < row_len; ++j) {
++        acc[j] += w * row[j];
++      }
++    }
++    pdfium::span<uint8_t> dst = reduced->GetWritableScanline(y).subspan(
++        static_cast<size_t>(zx0) * bpp, row_len);
++    for (size_t j = 0; j < row_len; ++j) {
++      dst[j] = static_cast<uint8_t>((acc[j] + total / 2) / total);
++    }
++  }
++}
++
+ }  // namespace
+ 
+ CPDF_DIB::CPDF_DIB(CPDF_Document* doc, RetainPtr<const CPDF_Stream> pStream)
+@@ -662,14 +804,71 @@ bool CPDF_DIB::CreateDCTDecoder(pdfium::span<const uint8_t> src_span,
+ 
+ RetainPtr<CFX_DIBitmap> CPDF_DIB::LoadJpxBitmap(
+     uint8_t resolution_levels_to_skip) {
+-  std::unique_ptr<CJPX_Decoder> decoder =
+-      CJPX_Decoder::Create(stream_acc_->GetSpan(),
+-                           ColorSpaceOptionFromColorSpace(color_space_.Get()),
+-                           resolution_levels_to_skip, /*strict_mode=*/true);
++  // bm-pdf-view(fix): a JPX image drawn small is decoded at a reduced
++  // resolution level, whose samples are low-pass wavelet coefficients. They
++  // are not the area means PDFium takes its pixels for, and that shows at the
++  // image's edges:
++  // - OpenJPEG's reduced image is ceil(size / 2^levels) samples, whose last
++  //   one sits on source pixel 2^levels * (n - 1), up to 2^levels - 1 pixels
++  //   in from the right/bottom edge (and stock PDFium kept only
++  //   size >> levels of them, dropping the partial last column/row).
++  // - The filters extend the image by mirroring it at each boundary, so
++  //   content on an edge counts about twice in the outer samples.
++  // So a frame on the page edge came out too dark on the top/left and too
++  // light (or lost) on the right/bottom. The reduced decode is kept for the
++  // interior, and a zone of kJpxEdgeZone pixels along each side is redone
++  // from full-resolution decodes of those areas only (OpenJPEG decodes just
++  // the code-blocks under them): each zone pixel becomes the mean of the
++  // source pixels it covers as PDFium draws it, so the edge matches a full
++  // decode scaled down. Where that is not possible the image is decoded at
++  // full resolution.
++  const pdfium::span<const uint8_t> src_span = stream_acc_->GetSpan();
++  const CJPX_Decoder::ColorSpaceOption option =
++      ColorSpaceOptionFromColorSpace(color_space_.Get());
++  const int full_width = GetWidth();
++  const int full_height = GetHeight();
++  const uint32_t components_on_entry = components_;
++  RetainPtr<CPDF_ColorSpace> color_space_on_entry = color_space_;
++  auto decode_at_full_resolution = [&]() {
++    SetWidth(full_width);
++    SetHeight(full_height);
++    components_ = components_on_entry;
++    color_space_ = color_space_on_entry;
++    return LoadJpxBitmap(0);
++  };
++
++  std::unique_ptr<CJPX_Decoder> decoder = CJPX_Decoder::Create(
++      src_span, option, resolution_levels_to_skip, /*strict_mode=*/true);
+   if (!decoder) {
      return nullptr;
    }
  
-+  const int full_width = GetWidth();    // bm-pdf-view(fix)
-+  const int full_height = GetHeight();  // bm-pdf-view(fix)
++  // The reduced size OpenJPEG decodes, ceil(x1 / 2^levels) - ceil(x0 /
++  // 2^levels) on the reference grid.
++  int reduced_width = 0;
++  int reduced_height = 0;
++  if (resolution_levels_to_skip > 0) {
++    const CJPX_Decoder::ImageArea area = decoder->GetImageArea();
++    const int64_t step = int64_t{1} << resolution_levels_to_skip;
++    auto reduced = [step](uint32_t lo, uint32_t hi) {
++      return (int64_t{hi} + step - 1) / step - (int64_t{lo} + step - 1) / step;
++    };
++    const int64_t rw = reduced(area.x0, area.x1);
++    const int64_t rh = reduced(area.y0, area.y1);
++    // The edge zones need: no subsampled component, the PDF's size equal to
++    // the codestream's, room for the zones, and colours that can be averaged
++    // (not palette indices).
++    if (!decoder->HasFullResolutionComponents() ||
++        int64_t{area.x1} - area.x0 != full_width ||
++        int64_t{area.y1} - area.y0 != full_height ||
++        rw < 3 * kJpxEdgeZone || rh < 3 * kJpxEdgeZone ||
++        option == CJPX_Decoder::ColorSpaceOption::kIndexed) {
++      return decode_at_full_resolution();
++    }
++    reduced_width = static_cast<int>(rw);
++    reduced_height = static_cast<int>(rh);
++  }
++
    SetWidth(GetWidth() >> resolution_levels_to_skip);
    SetHeight(GetHeight() >> resolution_levels_to_skip);
  
-@@ -683,6 +685,19 @@ RetainPtr<CFX_DIBitmap> CPDF_DIB::LoadJpxBitmap(
+@@ -682,6 +881,15 @@ RetainPtr<CFX_DIBitmap> CPDF_DIB::LoadJpxBitmap(
+       static_cast<int>(image_info.height) < GetHeight()) {
+     return nullptr;
+   }
++  if (resolution_levels_to_skip > 0) {
++    if (static_cast<int>(image_info.width) != reduced_width ||
++        static_cast<int>(image_info.height) != reduced_height) {
++      return decode_at_full_resolution();
++    }
++    // The whole reduced image, partial last column/row included.
++    SetWidth(reduced_width);
++    SetHeight(reduced_height);
++  }
+ 
+   auto maybe_conversion =
+       JpxDecodeConversion::Create(image_info, color_space_.Get());
+@@ -690,6 +898,11 @@ RetainPtr<CFX_DIBitmap> CPDF_DIB::LoadJpxBitmap(
+   }
+ 
+   const auto& conversion = maybe_conversion.value();
++  // An alpha channel folded into the colours (and kept aside for
++  // /SMaskInData) is not averaged here.
++  if (resolution_levels_to_skip > 0 && conversion.convert_argb_to_rgb()) {
++    return decode_at_full_resolution();
++  }
+   if (conversion.override_colorspace().has_value()) {
+     color_space_ = conversion.override_colorspace().value();
+   }
+@@ -705,6 +918,7 @@ RetainPtr<CFX_DIBitmap> CPDF_DIB::LoadJpxBitmap(
+     DCHECK_NE(0u, components_);
+   }
+ 
++  const uint32_t decoded_width = image_info.width;
+   image_info.width = conversion.width();
+ 
+   auto result_bitmap = pdfium::MakeRetain<CFX_DIBitmap>();
+@@ -720,6 +934,43 @@ RetainPtr<CFX_DIBitmap> CPDF_DIB::LoadJpxBitmap(
      return nullptr;
    }
  
-+  // bm-pdf-view(fix): openjpeg decodes a reduced resolution level at
-+  // ceil(size / 2^levels), not size >> levels. Keeping the floored size
-+  // dropped the partial last column and row (up to 2^levels - 1 source
-+  // pixels) and stretched the rest over the image. Take the decoded size, up
-+  // to the ceiling.
 +  if (resolution_levels_to_skip > 0) {
-+    const int64_t step = int64_t{1} << resolution_levels_to_skip;
-+    SetWidth(static_cast<int>(std::min<int64_t>(
-+        image_info.width, (int64_t{full_width} + step - 1) / step)));
-+    SetHeight(static_cast<int>(std::min<int64_t>(
-+        image_info.height, (int64_t{full_height} + step - 1) / step)));
++    // Bytes per pixel as CJPX_Decoder::Decode() lays them out.
++    const int bpp = (components_ == 3 && image_info.channels == 4)
++                        ? 4
++                        : static_cast<int>(components_);
++    const bool packed = image_info.width != decoded_width;
++    const int k = kJpxEdgeZone;
++    struct Zone {
++      int x0, x1, y0, y1;
++    };
++    const Zone zones[] = {
++        {0, reduced_width, 0, k},
++        {0, reduced_width, reduced_height - k, reduced_height},
++        {0, k, k, reduced_height - k},
++        {reduced_width - k, reduced_width, k, reduced_height - k},
++    };
++    for (const Zone& z : zones) {
++      const int sx0 =
++          static_cast<int>(int64_t{z.x0} * full_width / reduced_width);
++      const int sx1 = static_cast<int>(
++          (int64_t{z.x1} * full_width + reduced_width - 1) / reduced_width);
++      const int sy0 =
++          static_cast<int>(int64_t{z.y0} * full_height / reduced_height);
++      const int sy1 = static_cast<int>(
++          (int64_t{z.y1} * full_height + reduced_height - 1) / reduced_height);
++      RetainPtr<CFX_DIBitmap> full =
++          DecodeJpxArea(src_span, option, conversion, packed,
++                        image_info.channels, components_, sx0, sy0, sx1, sy1);
++      if (!full) {
++        return decode_at_full_resolution();
++      }
++      FillJpxZone(result_bitmap.Get(), z.x0, z.x1, z.y0, z.y1, reduced_width,
++                  reduced_height, full_width, full_height, full.Get(), sx0,
++                  sy0, bpp);
++    }
 +  }
 +
-   auto maybe_conversion =
-       JpxDecodeConversion::Create(image_info, color_space_.Get());
-   if (!maybe_conversion.has_value()) {
+   if (conversion.convert_argb_to_rgb()) {
+     result_bitmap = ConvertArgbJpxBitmapToRgb(result_bitmap, image_info.width,
+                                               image_info.height);
+diff --git a/core/fxcodec/jpx/cjpx_decoder.cpp b/core/fxcodec/jpx/cjpx_decoder.cpp
+index 9dbe984..1fd7af8 100644
+--- a/core/fxcodec/jpx/cjpx_decoder.cpp
++++ b/core/fxcodec/jpx/cjpx_decoder.cpp
+@@ -572,6 +572,29 @@ bool CJPX_Decoder::StartDecode() {
+   return true;
+ }
+ 
++CJPX_Decoder::ImageArea CJPX_Decoder::GetImageArea() const {
++  return {image_->x0, image_->y0, image_->x1, image_->y1};
++}
++
++bool CJPX_Decoder::HasFullResolutionComponents() const {
++  for (const opj_image_comp_t& comp : components_span(image_.get())) {
++    if (comp.dx != 1 || comp.dy != 1) {
++      return false;
++    }
++  }
++  return true;
++}
++
++void CJPX_Decoder::SetDecodeArea(uint32_t x0,
++                                 uint32_t y0,
++                                 uint32_t x1,
++                                 uint32_t y1) {
++  parameters_.DA_x0 = x0;
++  parameters_.DA_y0 = y0;
++  parameters_.DA_x1 = x1;
++  parameters_.DA_y1 = y1;
++}
++
+ CJPX_Decoder::JpxImageInfo CJPX_Decoder::GetInfo() const {
+   const auto components = components_span(image_.get());
+   return {components[0].w, components[0].h,
+diff --git a/core/fxcodec/jpx/cjpx_decoder.h b/core/fxcodec/jpx/cjpx_decoder.h
+index ea2bfd8..89a7159 100644
+--- a/core/fxcodec/jpx/cjpx_decoder.h
++++ b/core/fxcodec/jpx/cjpx_decoder.h
+@@ -57,6 +57,25 @@ class CJPX_Decoder {
+   ~CJPX_Decoder();
+ 
+   JpxImageInfo GetInfo() const;
++
++  // bm-pdf-view(fix): what CPDF_DIB needs to redo the edges of a reduced
++  // resolution decode at full resolution. Valid once Create() has read the
++  // header.
++  struct ImageArea {
++    uint32_t x0;
++    uint32_t y0;
++    uint32_t x1;
++    uint32_t y1;
++  };
++  // The image area on the reference grid.
++  ImageArea GetImageArea() const;
++  // True when no component is subsampled (every dx and dy is 1).
++  bool HasFullResolutionComponents() const;
++  // Limits the next StartDecode() to [x0, x1) x [y0, y1) of the reference
++  // grid. OpenJPEG then decodes only the code-blocks that area needs, and the
++  // samples are identical to the same area of a whole-image decode.
++  void SetDecodeArea(uint32_t x0, uint32_t y0, uint32_t x1, uint32_t y1);
++
+   bool StartDecode();
+ 
+   // `swap_rgb` can only be set when an image's color space type contains at

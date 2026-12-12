@@ -239,31 +239,119 @@ That is worth an audit; with the patch they behave.
 
 ## Fixed: JPX edges at reduced resolution
 
-**Found in the stock runtime.** `CPDF_DIB::LoadJpxBitmap()` set the bitmap to
-`width >> levels` by `height >> levels`, but openjpeg decodes a reduced level
-at ceil(w / 2^levels). So when a JPEG 2000 image was drawn small, its partial
-last column/row was cut off and the rest stretched over the image:
+When a JPEG 2000 image is drawn small, PDFium asks openjpeg for a reduced
+resolution level (1/2^L). Its edges did not match a full decode scaled down
+(the yardstick for medical scans), for two reasons.
 
-- up to 2^levels - 1 source pixels, e.g. 7 at 1/8;
-- the same defect as the rejected JPEG crop, already in 3.6.0.
+**1. Size (found in the stock runtime, fixed first).** `CPDF_DIB::LoadJpxBitmap()`
+set the bitmap to `width >> L` by `height >> L`, but openjpeg decodes
+ceil(x1 / 2^L) - ceil(x0 / 2^L) samples. The partial last column/row was cut
+off and the rest stretched over the image (up to 2^L - 1 source pixels, the
+same defect as the rejected JPEG crop, already in 3.6.0). The patch takes
+openjpeg's decoded size.
 
-**The fix.** `jpx-reduced-edge.patch` takes openjpeg's decoded size, up to
-the ceiling (`BM_JPX_EDGE=0` leaves it out). Only JPX images drawn at a
-reduced level change; JPEG and every other image type render identically
-(checked on every page and scale of the JPEG edge fixtures).
+**2. What the reduced samples are (the root cause of what remained).** A
+reduced level is the LL band of the wavelet decomposition, not a grid of
+area means:
 
-`check-jpeg-edges.mjs` checks it on `edge-jpx.pdf`: framed JPX scans, sizes
-not a multiple of 8. The stock runtime has the defect too, so the check
-compares each runtime's right edge with its left and its bottom with its top.
+- Each sample is a low-pass (9/7 or 5/3) filtered value centred on source
+  pixel 2^L * i. PDFium draws the n samples as n equal boxes over the image.
+- The last sample sits (w - 1) mod 2^L pixels inside the right/bottom edge.
+  Content beyond it reaches it only through the filter tail, yet it is drawn
+  over the whole last box. So a frame on the right/bottom edge came out
+  lighter, or vanished (page 2 at 1x: 71 vs 9 on the left).
+- The filters extend the image by mirroring it at each boundary, so the
+  outermost pixels count about twice in the outer samples. A frame on the
+  top/left edge (and on the right/bottom when they happen to be aligned)
+  came out too dark and too thick: up to 72 levels off the full decode.
+  Comparing right with left hid this part, since both sides were wrong.
+- Neither ceil/floor nor `CStretchEngine` is at fault: the stretcher resamples
+  the n boxes correctly; the data in them is not what it assumes.
+- The reduced data cannot be corrected on its own. What sits near the edge
+  is in the high-pass bands: a 3 px black frame and a 6 px half-dark band
+  give the same LL samples.
 
-- Worst asymmetry (0-255) over the 3 pages at 1x, 0.2x and 0.1x: stock 238,
-  fixed 143.
-- At 1x, page 3 (1241x1755 grey) goes from 51 to 1, and the bottom edge of
-  page 1 from 104 to 16 (the top shows 17).
-- Still not exact: the partial last reduced column holds fewer source
-  pixels than a full one, but PDFium spreads it like the others. A thin
-  frame on the right edge stays lighter than on the left (page 2 at 1x: 71
-  vs 9, was 246). Fixing that needs the edge geometry the JPEG patch has.
+**The fix** (`jpx-reduced-edge.patch`; `BM_JPX_EDGE=0` leaves it out):
+
+- The reduced decode is kept for the interior.
+- A zone of 8 reduced pixels along each side is redone from full-resolution
+  decodes of those four areas only. `opj_set_decode_area` makes openjpeg
+  decode only the code-blocks under the area; the samples are bit-identical
+  to the same area of a whole-image decode (checked).
+- Each zone pixel becomes the area mean of the source pixels it covers as
+  PDFium draws it (n boxes over w pixels, fractional overlaps). The edge is
+  then a full decode box-filtered onto the reduced grid, partial last
+  column/row included.
+- Images where the zones cannot be built are decoded at full resolution:
+  subsampled components, a PDF size different from the codestream's, palette
+  (Indexed) images, an alpha channel folded into the colours (SMaskInData),
+  or a reduced image under 24 px.
+- JPEG and every other image type render identically. JPX images drawn at
+  full resolution (levels 0) are unchanged.
+
+**Checking it.** `check-jpeg-edges.mjs` has two JPX sections (`--jpx-scales`,
+default 1, 2, 0.5, 0.2 and 0.1):
+
+- `edge-jpx.pdf`: right edge against left, bottom against top, inside each
+  runtime.
+- `edge-jpx-twin.pdf` (new): every JPX page is followed by its twin, the same
+  decoded pixels as a lossless Flate image, which is never decoded at reduced
+  resolution. That is the full decode scaled down by the same runtime. A
+  runtime built to always decode JPX at full resolution matches the twins
+  exactly, which validates the yardstick. The pages: the three
+  `edge-jpx.pdf` images, a lossless 5/3 image with a 1 px frame, a tiled image
+  with an image offset on the reference grid, a 16-bit grey image, and an
+  RGBA image (the full-resolution path).
+
+Results (0-255; "edge rows" is the largest difference of the mean luminance
+of the two outermost device rows/columns on any side, "outer 3 px" the
+largest pixel difference there):
+
+| | 3.6.0 | size fix only (dde9be1) | now |
+|---|---|---|---|
+| frame asymmetry, edge-jpx.pdf | 245 (238 at 1x, 0.2x, 0.1x only) | 143 | 2 |
+| edge rows vs full decode, twins | 184 | 84 | 35 |
+| outer 3 px vs full decode, twins | 209 | 103 | 59 |
+| interior (inside 3 px) PSNR vs full decode, worst | 21.9 dB | 26.2 dB | 26.2 dB |
+
+- The remaining 35 occurs only at 1x on the two images decoded at 1/2 there
+  (1654x2339 and 1241x1753). It is the same on all four sides: the outer
+  row about 34 lighter, the next 34 darker. That is two box filters in a row
+  (1/2, then 827 -> 595 in the stretcher) against one. The reduced JPEG
+  decode shows the same 34 on the same page size. Everywhere else the edge
+  rows are within 6, and within 2 below 1x.
+- The interior is as before, and as in 3.6.0: the samples are low-pass and
+  sit up to (2^L - 1) / 2 source pixels (under half a device pixel) up and
+  left of where PDFium draws them. Against the full decode that is 26-35 dB
+  inside the edge, the range of the JPEG resampling floor below.
+
+**Cost.** The four area decodes cost a share of a full decode, mostly
+code-block decoding (the outer column/row of code-blocks in every band):
+
+| ms per page | 3.6.0 | size fix only | now | always full resolution |
+|---|---|---|---|---|
+| scan-jpx 1x (1/2) | 90.1 | 76.7 | 128.7 | 200.0 |
+| scan-jpx 2x (full) | 261.3 | 211.8 | 218.7 | 204.8 |
+| scan-jpx thumb (1/8) | 11.3 | 10.4 | 78.2 | 201.7 |
+| color-jpx 1x (1/4) | 76.0 | 70.5 | 163.8 | 611.0 |
+| color-jpx 2x (1/2) | 232.2 | 204.6 | 285.2 | 599.8 |
+| color-jpx thumb (1/16) | 8.32 | 7.95 | 145.8 | 579.8 |
+
+(`bench.mjs compare --rounds 3`; "always full resolution" is a build that
+never skips levels for JPX, the simple fallback, which also needs 72 MiB more
+heap here.)
+
+- JPX pages drawn small are 1.7-18x slower than before. This is the price of
+  a correct edge.
+- They are still 1.5-4x faster than decoding at full resolution, and the heap
+  is unchanged.
+- Nothing else changes speed: over the whole `bench.mjs` set (5 rounds), every
+  non-JPX fixture is within noise. embedpdf.wasm grows by 4.7 KB.
+
+- Tried: decoding the zones from a coarser level (cheaper, not exact).
+- Tried: reusing one codec for all the areas. openjpeg allows repeated area
+  decodes of single-tile images, but after a reduced decode the second area
+  failed. Not pursued.
 
 ## Browser support
 
@@ -285,6 +373,9 @@ Run on Node 22.
 
 "no-reduce" is the same build with `BM_JPEG_REDUCED=0` (all changes except
 the JPEG one). It shows how much the JPEG change adds.
+
+The JPX rows predate the JPX edge fix. It makes JPX drawn small slower; see
+"Fixed: JPX edges at reduced resolution" for the current numbers.
 
 | fixture | 1x base -> final | 2x base -> final | thumb base -> final | thumb, no-reduce |
 |---|---|---|---|---|

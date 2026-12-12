@@ -36,12 +36,28 @@ multiple of the 16 px colour MCU in at least one direction):
                      200 dpi colour 1654x2339, p2 Letter 300 dpi colour
                      2550x3300, p3 A4 150 dpi grey 1241x1755. PDFium decodes
                      JPX drawn small at a reduced resolution level.
+  edge-jpx-twin.pdf  JPX pages, each followed by its twin: the same decoded
+                     pixels (decoded here by Pillow's OpenJPEG) as a lossless
+                     Flate image. The twin is never decoded at reduced
+                     resolution, so it is the full decode scaled down that the
+                     JPX page must match, rendered by the same runtime.
+                       p1-6    the three edge-jpx.pdf images
+                       p7-8    1657x2343 colour, lossless 5/3, 1 px frame
+                               (sizes 1 and 7 past a multiple of 8)
+                       p9-10   1663x2347 grey, 512x512 tiles, image offset
+                               (5, 3) on the reference grid
+                       p11-12  1241x1753 grey, 16 bits
+                       p13-14  1653x2337 RGBA without /ColorSpace (the
+                               alpha is dropped; PDFium decodes it at full
+                               resolution)
 """
 import importlib.util
 import io
 import os
 import sys
+import zlib
 
+import numpy as np
 from PIL import Image, ImageDraw
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -159,21 +175,74 @@ def make_floor(path):
     pdf.write(path, pages, pages_num)
 
 
+JPX_PAGES = ((A4, (1654, 2339), True), (LETTER, (2550, 3300), True), (A4, (1241, 1755), False))
+
+
+def jpx_bytes(img, **kw):
+    b = io.BytesIO()
+    img.save(b, 'JPEG2000', **kw)
+    return b.getvalue()
+
+
+def edge_jpx_images():
+    for i, (pt, size, color) in enumerate(JPX_PAGES):
+        img = framed(scan(i, size, color))
+        yield pt, img, jpx_bytes(img, num_resolutions=6, quality_mode='rates', quality_layers=[20],
+                                 irreversible=True)
+
+
+def add_jpx(pdf, img, data, cs=True):
+    cs = (' /ColorSpace /DeviceRGB' if img.mode in ('RGB', 'RGBA') else ' /ColorSpace /DeviceGray') if cs else ''
+    return pdf.stream('/Type /XObject /Subtype /Image /Width %d /Height %d%s '
+                      '/BitsPerComponent 8 /Filter /JPXDecode' % (img.width, img.height, cs), data)
+
+
 def make_jpx(path):
     pdf = fx.Pdf()
     pages_num = pdf.reserve()
     pages = []
-    for i, (pt, size, color) in enumerate(((A4, (1654, 2339), True), (LETTER, (2550, 3300), True),
-                                           (A4, (1241, 1755), False))):
-        img = framed(scan(i, size, color))
-        b = io.BytesIO()
-        img.save(b, 'JPEG2000', num_resolutions=6, quality_mode='rates', quality_layers=[20],
-                 irreversible=True)
-        cs = '/DeviceRGB' if img.mode == 'RGB' else '/DeviceGray'
-        xobj = pdf.stream('/Type /XObject /Subtype /Image /Width %d /Height %d /ColorSpace %s '
-                          '/BitsPerComponent 8 /Filter /JPXDecode' % (img.width, img.height, cs),
-                          b.getvalue())
-        pages.append(fx.image_page(pdf, pages_num, xobj, pt[0], pt[1]))
+    for pt, img, data in edge_jpx_images():
+        pages.append(fx.image_page(pdf, pages_num, add_jpx(pdf, img, data), pt[0], pt[1]))
+    pdf.write(path, pages, pages_num)
+
+
+def flate_twin(pdf, data):
+    """The pixels PDFium decodes from JPX `data`, as a lossless Flate image."""
+    dec = Image.open(io.BytesIO(data))
+    dec.load()
+    if dec.mode == 'I;16':
+        # CJPX_Decoder::Decode(): 16 -> 8 bits, rounded.
+        v = np.asarray(dec, dtype=np.uint16).astype(np.int32)
+        dec = Image.fromarray(np.clip((v >> 8) + ((v >> 7) & 1), 0, 255).astype(np.uint8))
+    elif dec.mode == 'RGBA':
+        dec = dec.convert('RGB')
+    cs = '/DeviceRGB' if dec.mode == 'RGB' else '/DeviceGray'
+    return pdf.stream('/Type /XObject /Subtype /Image /Width %d /Height %d /ColorSpace %s '
+                      '/BitsPerComponent 8 /Filter /FlateDecode' % (dec.width, dec.height, cs),
+                      zlib.compress(dec.tobytes(), 6))
+
+
+def make_jpx_twin(path):
+    pdf = fx.Pdf()
+    pages_num = pdf.reserve()
+    items = [(pt, img, data, True) for pt, img, data in edge_jpx_images()]
+    img = framed(scan(3, (1657, 2343), True), 1)
+    items.append((A4, img, jpx_bytes(img, num_resolutions=6), True))
+    img = framed(scan(4, (1663, 2347), False))
+    items.append((A4, img, jpx_bytes(img, num_resolutions=6, tile_size=(512, 512), offset=(5, 3),
+                                     quality_mode='rates', quality_layers=[20], irreversible=True),
+                  True))
+    img = framed(scan(5, (1241, 1753), False))
+    img16 = Image.fromarray(np.asarray(img, dtype=np.uint16) * 257)
+    items.append((A4, img, jpx_bytes(img16, num_resolutions=6, quality_mode='rates',
+                                     quality_layers=[20], irreversible=True), True))
+    img = framed(scan(6, (1653, 2337), True)).convert('RGBA')
+    items.append((A4, img, jpx_bytes(img, num_resolutions=6, quality_mode='rates',
+                                     quality_layers=[20], irreversible=True), False))
+    pages = []
+    for pt, img, data, cs in items:
+        pages.append(fx.image_page(pdf, pages_num, add_jpx(pdf, img, data, cs), pt[0], pt[1]))
+        pages.append(fx.image_page(pdf, pages_num, flate_twin(pdf, data), pt[0], pt[1]))
     pdf.write(path, pages, pages_num)
 
 
@@ -184,6 +253,7 @@ def main():
     make_formats(os.path.join(OUT, 'edge-formats.pdf'))
     make_floor(os.path.join(OUT, 'edge-floor.pdf'))
     make_jpx(os.path.join(OUT, 'edge-jpx.pdf'))
+    make_jpx_twin(os.path.join(OUT, 'edge-jpx-twin.pdf'))
 
 
 if __name__ == '__main__':
