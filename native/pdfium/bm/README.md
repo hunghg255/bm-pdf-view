@@ -49,7 +49,7 @@ The knobs (environment variables) are listed at the top of each script.
 
 - `build-lib.sh`
   - `BM_CFLAGS`: compile flags. Default `-O3 -msimd128 -mbulk-memory -mnontrapping-fptoint`.
-  - `BM_PATCH_DEPS`, `BM_PATCH_SRC`, `BM_JPEG_REDUCED`: each defaults to 1.
+  - `BM_PATCH_DEPS`, `BM_PATCH_SRC`, `BM_JPEG_REDUCED`, `BM_JPX_EDGE`: each defaults to 1.
   - `BM_SKIP_SYNC=1`
   - `BM_GN_EXTRA`
 - `link-runtime.sh`
@@ -60,7 +60,7 @@ Reproducing the shipped 3.6.0 runtime (checked here, all four files byte-identic
 to `@embedpdf/engine-runtime-wasm32@3.6.0`):
 
 ```sh
-BM_CFLAGS="" BM_PATCH_DEPS=0 BM_PATCH_SRC=0 BM_JPEG_REDUCED=0 bm/build-lib.sh release
+BM_CFLAGS="" BM_PATCH_DEPS=0 BM_PATCH_SRC=0 BM_JPEG_REDUCED=0 BM_JPX_EDGE=0 bm/build-lib.sh release
 BM_LINK_FLAGS=baseline bm/link-runtime.sh out/bm/release/obj out/bm/stage-release
 ```
 
@@ -237,16 +237,33 @@ That is worth an audit; with the patch they behave.
   now the top JPEG hotspot. It is scalar in libjpeg-turbo on every platform,
   except its x86 asm.
 
-## Found in the stock runtime (not changed here)
+## Fixed: JPX edges at reduced resolution
 
-**JPX edges are dropped at reduced resolution.** `CPDF_DIB::LoadJpxBitmap()`
-sets the bitmap to `width >> levels` by `height >> levels`. openjpeg produces
-ceil(w / 2^levels), so the partial last column/row is cut off when a JPEG
-2000 image is drawn small, and the rest is stretched over the image.
+**Found in the stock runtime.** `CPDF_DIB::LoadJpxBitmap()` set the bitmap to
+`width >> levels` by `height >> levels`, but openjpeg decodes a reduced level
+at ceil(w / 2^levels). So when a JPEG 2000 image was drawn small, its partial
+last column/row was cut off and the rest stretched over the image:
 
-- Size: up to 2^levels - 1 source pixels, e.g. 7 at 1/8.
-- Same defect as the rejected JPEG crop, already in 3.6.0.
-- Worth fixing upstream for medical scans; it is outside this build's patches.
+- up to 2^levels - 1 source pixels, e.g. 7 at 1/8;
+- the same defect as the rejected JPEG crop, already in 3.6.0.
+
+**The fix.** `jpx-reduced-edge.patch` takes openjpeg's decoded size, up to
+the ceiling (`BM_JPX_EDGE=0` leaves it out). Only JPX images drawn at a
+reduced level change; JPEG and every other image type render identically
+(checked on every page and scale of the JPEG edge fixtures).
+
+`check-jpeg-edges.mjs` checks it on `edge-jpx.pdf`: framed JPX scans, sizes
+not a multiple of 8. The stock runtime has the defect too, so the check
+compares each runtime's right edge with its left and its bottom with its top.
+
+- Worst asymmetry (0-255) over the 3 pages at 1x, 0.2x and 0.1x: stock 238,
+  fixed 143.
+- At 1x, page 3 (1241x1755 grey) goes from 51 to 1, and the bottom edge of
+  page 1 from 104 to 16 (the top shows 17).
+- Still not exact: the partial last reduced column holds fewer source
+  pixels than a full one, but PDFium spreads it like the others. A thin
+  frame on the right edge stays lighter than on the left (page 2 at 1x: 71
+  vs 9, was 246). Fixing that needs the edge geometry the JPEG patch has.
 
 ## Browser support
 

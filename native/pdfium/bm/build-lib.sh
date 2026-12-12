@@ -20,8 +20,10 @@
 #   BM_JPEG_REDUCED=0  leave out reduced-size JPEG decoding for images whose
 #                    size is not a multiple of the MCU (with an exact edge; the
 #                    one change that is not pixel-identical; see README).
-# BM_CFLAGS="" BM_PATCH_DEPS=0 BM_PATCH_SRC=0 BM_JPEG_REDUCED=0 reproduces the
-# upstream release library byte for byte.
+#   BM_JPX_EDGE=0    leave out the fix for JPX images drawn at reduced
+#                    resolution (their last column/row was dropped; see README).
+# BM_CFLAGS="" BM_PATCH_DEPS=0 BM_PATCH_SRC=0 BM_JPEG_REDUCED=0 BM_JPX_EDGE=0
+# reproduces the upstream release library byte for byte.
 #
 # The gn args are the fork's own (scripts/embedpdf-runtime/build-target.sh,
 # wasm32 case); only the compiler flags differ.
@@ -109,6 +111,8 @@ src_patch() { # <patch> <on>
 }
 src_patch jpeg-reduced-decode-edge.patch "${BM_JPEG_REDUCED:-1}"
 src_patch stretch-wasm-simd.patch "${BM_PATCH_SRC:-1}"
+# A correctness fix (JPX edges at reduced resolution), not a speed-up: BM_JPX_EDGE=0 leaves it out.
+src_patch jpx-reduced-edge.patch "${BM_JPX_EDGE:-1}"
 # Emscripten's SSE headers need wasm SIMD.
 if [[ " $BM_CFLAGS " == *" -msimd128 "* ]]; then
   src_patch openjpeg-wasm-sse.patch "${BM_PATCH_SRC:-1}"

@@ -31,6 +31,11 @@ multiple of the 16 px colour MCU in at least one direction):
                      it at reduced size), drawn at the same pixel scale and
                      origin as p2, the full image. Rendered by the same runtime, p1 vs p2
                      over the shared area is the plain resampling difference.
+  edge-jpx.pdf       the frame test on JPEG 2000 (JPXDecode) scans, 6
+                     resolution levels, sizes not a multiple of 8: p1 A4
+                     200 dpi colour 1654x2339, p2 Letter 300 dpi colour
+                     2550x3300, p3 A4 150 dpi grey 1241x1755. PDFium decodes
+                     JPX drawn small at a reduced resolution level.
 """
 import importlib.util
 import io
@@ -44,7 +49,7 @@ spec = importlib.util.spec_from_file_location('scanfx', os.path.join(HERE, 'make
 fx = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(fx)
 
-OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, '..', '..', 'pdfium', 'out', 'bm-fixtures')
+OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, '..', '..', 'native', 'pdfium', 'out', 'bm-fixtures')
 A4 = (595.28, 841.89)
 LETTER = (612.0, 792.0)
 # (page size pt, image px, colour)
@@ -154,12 +159,31 @@ def make_floor(path):
     pdf.write(path, pages, pages_num)
 
 
+def make_jpx(path):
+    pdf = fx.Pdf()
+    pages_num = pdf.reserve()
+    pages = []
+    for i, (pt, size, color) in enumerate(((A4, (1654, 2339), True), (LETTER, (2550, 3300), True),
+                                           (A4, (1241, 1755), False))):
+        img = framed(scan(i, size, color))
+        b = io.BytesIO()
+        img.save(b, 'JPEG2000', num_resolutions=6, quality_mode='rates', quality_layers=[20],
+                 irreversible=True)
+        cs = '/DeviceRGB' if img.mode == 'RGB' else '/DeviceGray'
+        xobj = pdf.stream('/Type /XObject /Subtype /Image /Width %d /Height %d /ColorSpace %s '
+                          '/BitsPerComponent 8 /Filter /JPXDecode' % (img.width, img.height, cs),
+                          b.getvalue())
+        pages.append(fx.image_page(pdf, pages_num, xobj, pt[0], pt[1]))
+    pdf.write(path, pages, pages_num)
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     make(os.path.join(OUT, 'edge-border.pdf'), 'border')
     make(os.path.join(OUT, 'edge-blackpad.pdf'), 'blackpad')
     make_formats(os.path.join(OUT, 'edge-formats.pdf'))
     make_floor(os.path.join(OUT, 'edge-floor.pdf'))
+    make_jpx(os.path.join(OUT, 'edge-jpx.pdf'))
 
 
 if __name__ == '__main__':

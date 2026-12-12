@@ -19,6 +19,11 @@
 //   reduced size by every runtime) against the full image over their shared
 //   area: the difference reduced decoding makes by itself, independent of
 //   any edge handling. Also each runtime's full image against the reference.
+// - edge-jpx.pdf: the frame test on JPEG 2000 scans, which PDFium decodes at a
+//   reduced resolution level when drawn small. The stock runtime drops the
+//   last column/row there too, so this one is judged inside each runtime: the
+//   right edge against the left, the bottom against the top (the frame is the
+//   same on every side).
 
 import path from 'node:path';
 import { readFileSync } from 'node:fs';
@@ -134,6 +139,30 @@ const wPad = edgeTable('edge-blackpad.pdf', 'Black JPEG edge padding (edge must 
   }
   docs.forEach((d) => d.close());
 }
+let wJpx = [];
+{
+  const bytes = readFileSync(path.join(fixtures, 'edge-jpx.pdf'));
+  const docs = runtimes.map((r) => openDoc(r.m, bytes));
+  console.log('\n### Black frame on JPEG 2000 scans (edge-jpx.pdf): right vs left, bottom vs top\n');
+  console.log(`| page | scale | ${runtimes.map((r) => `${r.name} top/bottom/left/right, worst asymmetry`).join(' | ')} |`);
+  console.log(`|---|---|${runtimes.map(() => '---|').join('')}`);
+  wJpx = runtimes.map(() => 0);
+  for (let p = 0; p < docs[0].pages; p++) {
+    for (const s of scales) {
+      const cells = runtimes.map((r, k) => {
+        const e = edges(renderPage(r.m, docs[k].doc, p, s, true));
+        const asym = Math.max(Math.abs(e.right - e.left), Math.abs(e.bottom - e.top));
+        wJpx[k] = Math.max(wJpx[k], asym);
+        return `${[e.top, e.bottom, e.left, e.right].map(f1).join(' / ')}, ${f1(asym)}`;
+      });
+      console.log(`| ${p + 1} | ${s} | ${cells.join(' | ')} |`);
+    }
+  }
+  docs.forEach((d) => d.close());
+}
+console.log(
+  `\nworst JPX frame asymmetry: ${runtimes.map((r, k) => `${r.name} ${f1(wJpx[k])}`).join(', ')} (0-255)`,
+);
 console.log(
   `\nworst edge-luminance delta vs ${runtimes[0].name}: frame ${f1(wBorder)}, other flavours ${f1(wFormats)}, black padding ${f1(wPad)} (0-255)`,
 );
