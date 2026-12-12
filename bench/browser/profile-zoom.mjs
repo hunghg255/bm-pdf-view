@@ -1,5 +1,6 @@
 // Trace the main thread during the stress bench's zoom gestures (5 Ctrl+wheel steps in, then out).
-//   node bench/browser/profile-zoom.mjs [impl] [pdf] [in|out|both]
+// `stress-out` zooms in and scrolls first, untraced, and traces only the zoom-out, as the stress bench runs it.
+//   node bench/browser/profile-zoom.mjs [impl] [pdf] [in|out|both|stress-out]
 // Writes a Chromium trace and a CPU profile to bench/out/, then prints, for every frame over
 // 17.5 ms during the gestures, what the main thread did in it (top events by self time).
 import fs from 'node:fs';
@@ -54,6 +55,19 @@ async function zoomSteps(steps, dir) {
   await page.keyboard.up('Control');
 }
 
+if (which === 'stress-out') {
+  // The stress bench's state before its zoom-out: zoomed in, then the zoomed pages scrolled.
+  await zoomSteps(5, -1);
+  await page.waitForTimeout(1500);
+  const end = Date.now() + 6000;
+  let last = Date.now();
+  while (Date.now() < end) {
+    await new Promise((r) => setTimeout(r, 16));
+    const now = Date.now();
+    await page.mouse.wheel(0, Math.round((4000 * (now - last)) / 1000));
+    last = now;
+  }
+}
 const tag = `${impl}-${pdf.replace('.pdf', '')}-${which}`;
 const tracePath = path.join(out, `zoom-trace-${tag}.json`);
 const cdp = await page.context().newCDPSession(page);
@@ -79,7 +93,7 @@ await browser.startTracing(page, {
 });
 if (!process.env.NOPROF) await cdp.send('Profiler.start');
 const t0 = await page.evaluate(() => performance.now());
-if (which !== 'out') await zoomSteps(5, -1);
+if (which !== 'out' && which !== 'stress-out') await zoomSteps(5, -1);
 if (which === 'both') await page.waitForTimeout(1500);
 if (which !== 'in') await zoomSteps(5, 1);
 const t1 = await page.evaluate(() => performance.now());

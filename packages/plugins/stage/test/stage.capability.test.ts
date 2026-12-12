@@ -711,6 +711,16 @@ describe('the instance owns its frames and its viewport', () => {
     expect(ctx.state.get().cameraResting).toBe(true);
   });
 
+  it('tells its surface whether the camera rests', () => {
+    const time = manualClock();
+    const { stage } = harness(PORTRAIT, {}, { clock: time.clock });
+    expect(stage.isCameraResting()).toBe(true);
+    stage.zoomTo(2);
+    expect(stage.isCameraResting()).toBe(false);
+    time.advance(200);
+    expect(stage.isCameraResting()).toBe(true);
+  });
+
   it('on a host without frames, the camera always rests (pages always snap)', () => {
     const { stage, ctx } = harness(PORTRAIT);
     stage.zoomTo(2);

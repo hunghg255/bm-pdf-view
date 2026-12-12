@@ -29,12 +29,13 @@ import type {
 import type { StageHostCapability } from '@bm-pdf-view/plugin-stage/contract/host';
 import { shallowEqual, toPageRef } from '@bm-pdf-view/core';
 import type { CapabilityToken, EventHook } from '@bm-pdf-view/core';
-import type { PageFrame } from '@bm-pdf-view/core-geometry';
+import type { PageFrame, PageTransform } from '@bm-pdf-view/core-geometry';
 import { InteractionToken as InteractionPublicToken } from '@bm-pdf-view/plugin-interaction/contract';
 import { InteractionToken } from '@bm-pdf-view/plugin-interaction/contract/host';
 import {
   createStageSurface,
   makePageContext,
+  pageClientSpace,
   pageSurfaceLayout,
   paint,
   stagePageDemand,
@@ -70,11 +71,54 @@ export type { StageScopeProps, StageTokenProp } from './stage-scope';
 export { Scrollbar, useScrollMetrics } from './scrollbar';
 export type { ScrollbarAxis, ScrollbarProps } from './scrollbar';
 
+/**
+ * The transform a page's layers draw with: the live one, except while the zoom moves
+ * (`holdScale`), when it stays the one the layers last drew with, so the layers sit the gesture
+ * out and the surface stretches them to the moving scale (see {@link heldContentBox}). A turn of
+ * the page always takes the live transform.
+ */
+function useLayerTransform(live: PageTransform, holdScale: boolean): PageTransform {
+  const held = useRef<PageTransform | null>(null);
+  const previous = held.current;
+  const transform =
+    holdScale && previous !== null && previous.rotation === live.rotation ? previous : live;
+  useLayoutEffect(() => {
+    held.current = transform;
+  });
+  return transform;
+}
+
+/**
+ * The content box of a page whose layers draw at `layer` while the page shows at `live`: laid
+ * out at the layer's size under a CSS `zoom` of the live scale over the layer's, so it covers
+ * the live content box and what is inside lands where the live scale puts it. Nothing inside it
+ * re-renders or re-plans until the zoom rests; it only lays out again. (A scale transform would
+ * not lay out at all, but the compositor draws a scaled subtree with composited canvases in it
+ * through an offscreen surface, which costs more than the layout without a GPU.)
+ */
+function heldContentBox(
+  content: { left: number; top: number; width: number; height: number },
+  live: PageTransform,
+  layer: PageTransform,
+): { left: number; top: number; width: number; height: number; zoom?: number } {
+  if (layer === live) return content;
+  const zoom = live.contentWidth / layer.contentWidth;
+  // A zoomed element's own lengths are zoomed too: give them in its zoomed units.
+  return {
+    left: content.left / zoom,
+    top: content.top / zoom,
+    width: layer.contentWidth,
+    height: content.height / zoom,
+    zoom,
+  };
+}
+
 function PageSurface({
   documentId,
   page,
   frame,
   stage,
+  holdScale,
   render,
   chrome,
 }: {
@@ -85,16 +129,22 @@ function PageSurface({
   frame: PageFrame;
   /** The stage capability — the demand getter reads visibility live off it. */
   stage: StageHostCapability;
+  /** The zoom is in motion: the layers keep the scale they last drew at (see `useLayerTransform`). */
+  holdScale: boolean;
   render: (page: PageContextValue) => React.ReactNode;
   chrome?: (page: PageContextValue) => React.ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const transform = page.transform;
+  const live = page.transform;
+  const liveRef = useRef(live);
+  liveRef.current = live;
+  const transform = useLayerTransform(live, holdScale);
   // The viewer's `page` settings; `--epdf-page-*` CSS variables win over them.
   const look = useViewerSettings((settings) => settings.page);
   // The outer, shadow and content boxes, all from the transform; `screenX`/`screenY` are the
   // device-snapped footprint's top-left.
-  const layout = pageSurfaceLayout(transform, frame, { x: page.screenX, y: page.screenY });
+  const layout = pageSurfaceLayout(live, frame, { x: page.screenX, y: page.screenY });
+  const content = heldContentBox(layout.content, live, transform);
   // The page address this surface hands its layers. The stage rebuilds
   // `VisiblePage.ref` every camera frame, so it is memoized by the number:
   // identity-stable per page, safe for layers to key effects on.
@@ -104,9 +154,10 @@ function PageSurface({
   // (capability + page address) and reads the stage's live state at call time.
   // Absent from the visible set = zero rect ("want nothing"), distinct from
   // PageView's undefined getter ("whole page").
-  const ctx = useMemo(
-    () =>
-      makePageContext(
+  const ctx = useMemo(() => {
+    const getRect = () => ref.current!.getBoundingClientRect();
+    return {
+      ...makePageContext(
         documentId,
         // the hosting lens — per-view raster planning keys tile state by it,
         // so a thumbnail rail and the main view never fight over one plan
@@ -115,11 +166,22 @@ function PageSurface({
         page.pageIndex,
         frame,
         transform,
-        () => ref.current!.getBoundingClientRect(),
-        () => stagePageDemand(stage, pageObjectNumber, transform.deviceWidth),
+        getRect,
+        // Settled while the camera rests: this surface hands its layers a new scale only then.
+        () => ({
+          ...stagePageDemand(stage, pageObjectNumber, transform.deviceWidth),
+          settled: stage.isCameraResting(),
+        }),
       ),
-    [documentId, pageRef, pageObjectNumber, page.pageIndex, frame, transform, stage],
-  );
+      // Hit tests go through the page as it shows now, also while the layers hold their scale:
+      // the box measures the stretched content element, the live transform maps it.
+      ...pageClientSpace(() => liveRef.current, getRect),
+    };
+  }, [documentId, pageRef, pageObjectNumber, page.pageIndex, frame, transform, stage]);
+  // What the layers draw changes only with the context: a camera frame that leaves it alone
+  // (a zoom in motion) re-renders this surface's boxes, not its layers.
+  const layers = useMemo(() => render(ctx), [render, ctx]);
+  const pageChrome = useMemo(() => chrome?.(ctx), [chrome, ctx]);
   return (
     <div style={{ position: 'absolute', ...layout.outer }}>
       <PageProvider value={ctx}>
@@ -141,7 +203,7 @@ function PageSurface({
           ref={ref}
           style={{
             position: 'absolute',
-            ...layout.content,
+            ...content,
             background: paint('page-background', look.background),
             transform: layout.turn ?? undefined,
             // A stacking context of its own: what a layer raises (a preview above the fields)
@@ -153,12 +215,12 @@ function PageSurface({
             WebkitUserSelect: 'none',
           }}
         >
-          {render(ctx)}
+          {layers}
         </div>
         {/* box-space chrome — labels, selection border, per-page buttons — fills
             the outer box, NEVER rotates. Bands are plain regions: a label is
             `bottom:0; height: frame.bottom`, a button row `top:0; height: frame.top`. */}
-        {chrome?.(ctx)}
+        {pageChrome}
       </PageProvider>
     </div>
   );
@@ -271,6 +333,12 @@ export function Stage({
   // screenX/screenY + transform), so panning re-emits the list — no separate
   // camera subscription needed for positioning.
   const pages = useSelector(token, (stage) => stage.listVisiblePages()); // memoized -> stable ref
+  // While the zoom moves, the pages' layers hold the scale they drew at and the surface stretches
+  // them: a gesture frame re-renders page boxes only, and the layers catch up once, at rest.
+  const holdScale = !useSelector(
+    token as unknown as CapabilityToken<StageHostCapability>,
+    (stage) => stage.isCameraResting(),
+  );
   // Reserved chrome bands (screen px), uniform across pages — the frame the
   // outer box reserves and `pageChrome` paints into.
   const frame = useSelector(
@@ -358,6 +426,7 @@ export function Stage({
             page={visiblePage}
             frame={frame}
             stage={stage}
+            holdScale={holdScale}
             render={children}
             chrome={pageChrome}
           />

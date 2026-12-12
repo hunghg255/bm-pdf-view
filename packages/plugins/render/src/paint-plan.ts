@@ -16,6 +16,12 @@ export interface PageViewDemand {
   visibleRect?: Rect;
   /** Scroll velocity in page points/s — prefetch direction bias only. */
   velocity?: { dx: number; dy: number };
+  /**
+   * The host hands a new scale only once its zoom has rested (a Stage holds its page layers at
+   * the last resting scale while the zoom moves), so a new tile level is fetched at once instead
+   * of after the `settleMs` wait.
+   */
+  settled?: boolean;
 }
 
 /**
@@ -25,6 +31,7 @@ export interface PageViewDemand {
 export function samePageViewDemand(left: PageViewDemand, right: PageViewDemand): boolean {
   return (
     left.desiredDeviceWidth === right.desiredDeviceWidth &&
+    left.settled === right.settled &&
     left.velocity?.dx === right.velocity?.dx &&
     left.velocity?.dy === right.velocity?.dy &&
     (left.visibleRect === right.visibleRect ||

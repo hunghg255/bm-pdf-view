@@ -307,8 +307,12 @@ function RasterLayer({
     // A zoom in motion: the canvas shows the page at another scale, which CSS
     // stretches to the new size, and asking for a picture at every step would
     // render pictures nobody keeps. Ask once the scale holds still.
+    // A host that hands a new scale only once its zoom rests (a Stage) has waited already.
     const zooming =
-      shown?.dataset.painted === 'true' && drawnScale.current !== null && drawnScale.current !== scale;
+      page.getViewDemand?.().settled !== true &&
+      shown?.dataset.painted === 'true' &&
+      drawnScale.current !== null &&
+      drawnScale.current !== scale;
     const fetchPicture = async () => {
       try {
         // The capability conforms this to the resolved render points and

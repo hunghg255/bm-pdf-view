@@ -532,3 +532,32 @@ describe('per-view tile state (multi-lens isolation)', () => {
     expect(harness.manager.stats(1, 'stage').entries).toBe(0);
   });
 });
+
+describe('a demand the host settled', () => {
+  it('fetches a new level at once instead of after the settle wait', async () => {
+    vi.useFakeTimers();
+    try {
+      const harness = createHarness({
+        policy: { kind: 'continuous' },
+        tiling: { settleMs: 150, prefetch: { margin: 0 } },
+      });
+      const demand = (width: number, settled?: boolean) => ({
+        desiredDeviceWidth: width,
+        visibleRect: { x: 0, y: 0, width: 128, height: 128 },
+        ...(settled === undefined ? {} : { settled }),
+      });
+      harness.manager.plan(1, demand(4896), true);
+      await harness.resolveAll();
+      const before = harness.pending.length;
+      // Not settled: the level change waits.
+      harness.manager.plan(1, demand(5200, false), true);
+      expect(harness.pending.length).toBe(before);
+      // Settled (a Stage once its zoom rests): no wait.
+      harness.manager.plan(1, demand(6400, true), true);
+      expect(harness.pending.length).toBeGreaterThan(before);
+      expect(harness.pending.at(-1)!.scale).toBeCloseTo(6400 / PAGE.width, 9);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

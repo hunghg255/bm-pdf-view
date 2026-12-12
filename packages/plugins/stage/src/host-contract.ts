@@ -65,6 +65,12 @@ export interface StageHostCapability extends StageCapability {
   getZoomBox(): ViewportRect | null;
   /** The camera as a native scroller, in viewport px. Reference-stable. */
   getScrollMetrics(): ScrollMetrics;
+  /**
+   * False while the zoom is in motion, true once it has held still for about 150 ms (and
+   * always before the first placement). A surface may hold what it draws inside each page at
+   * the last resting scale while this is false and stretch it to the moving one.
+   */
+  isCameraResting(): boolean;
   worldToViewport(world: Point): ViewportPoint;
   viewportToWorld(point: ViewportPoint): Point;
   pageToWorld(page: PageRef, point: Point): Point | null;

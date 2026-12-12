@@ -249,6 +249,7 @@ export class TileManager {
       visibleCoords,
       prefetchCoords,
       visible,
+      demand.settled === true,
     );
 
     // Release retained generations covered by the current painted set —
@@ -396,6 +397,7 @@ export class TileManager {
     visibleCoords: TileCoord[],
     prefetchCoords: TileCoord[],
     visible: Rect,
+    settled: boolean,
   ): void {
     const options = this.deps.getOptions();
     const firstEngage = state.wantWidth === null;
@@ -464,8 +466,9 @@ export class TileManager {
     // Level-change settle: a zoom in motion shouldn't fetch each
     // intermediate level (under exact mode every gesture frame is a new
     // level — this gate is what makes exact affordable). First engagement
-    // fires immediately — there's nothing on screen above the base yet.
-    if (levelChanged && options.tiles.settleMs > 0) {
+    // fires immediately — there's nothing on screen above the base yet. A
+    // demand the host settled already (see `PageViewDemand.settled`) skips it.
+    if (levelChanged && options.tiles.settleMs > 0 && !settled) {
       this.deps.debug?.(`arm settle page=${pageObjectNumber} level=${wantWidth}`);
       // Nothing of the old level starts meanwhile.
       state.queue = null;

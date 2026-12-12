@@ -239,6 +239,7 @@ export function createPageReads(
       getCamera: camera,
       getViewportSize: viewport,
       getScrollMetrics: scrollMetricsNow,
+      isCameraResting: () => state().cameraResting,
       listVisiblePages: visiblePages,
       isPageVisible: (page) => visiblePageOf(page) !== null,
       getCurrentPageIndex: () => state().pageIndex,

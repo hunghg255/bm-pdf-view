@@ -79,7 +79,13 @@ const IDLE: PictureState = { status: 'idle', slow: false };
 /** A render plugin whose view's handle records what the tile plane does with it. */
 function fakeRender(options: { keyByScale?: boolean } = {}) {
   /** Every demand the plane sends: the page, how wide it wants it, and the parts it draws. */
-  const demands: { page: number; width: number; visible?: string; parts?: object }[] = [];
+  const demands: {
+    page: number;
+    width: number;
+    visible?: string;
+    settled?: boolean;
+    parts?: object;
+  }[] = [];
   /** The parts every whole-page picture is asked with. */
   const sources: object[] = [];
   /** The scale every whole-page picture is asked at. */
@@ -100,6 +106,7 @@ function fakeRender(options: { keyByScale?: boolean } = {}) {
         page: page.objectNumber,
         width: demand.desiredDeviceWidth,
         visible: demand.visibleRect && JSON.stringify(demand.visibleRect),
+        settled: demand.settled,
         parts,
       }),
     getPlan: () => plan, // the same plan until it changes, as the plugin's
@@ -273,10 +280,16 @@ describe('the tile plane', () => {
 
     act(() => stage.zoomTo(4));
     act(() => stage.scrollBy({ top: 600, behavior: 'instant' }));
+    // While the zoom moves the layers hold their scale: nothing new is asked for.
+    expect(stage.isCameraResting()).toBe(false);
+    expect(render.demands.length).toBe(sent);
+    // Once it rests, the plane asks for the new view, settled.
+    await waitFor(() => expect(render.demands.length).toBeGreaterThan(sent));
 
     const after = render.demands.slice(sent);
     expect(after.at(-1)!.width).toBeGreaterThan(before.width); // the zoom asked for more pixels
-    expect(new Set(after.map((demand) => demand.visible)).size).toBeGreaterThan(1); // the scroll moved the visible part
+    expect(after.at(-1)!.visible).not.toEqual(before.visible); // the scroll moved the visible part
+    expect(after.at(-1)!.settled).toBe(true);
     expect(render.view.release).not.toHaveBeenCalled();
     expect(render.view.destroy).not.toHaveBeenCalled();
     expect(render.createViewDemand).toHaveBeenCalledTimes(1);
@@ -375,7 +388,7 @@ describe('a plugin that paints the pictures', () => {
 
     const before = recording.updates.length;
     act(() => stage.zoomTo(2));
-    expect(recording.updates.length).toBeGreaterThan(before);
+    await waitFor(() => expect(recording.updates.length).toBeGreaterThan(before));
     expect(recording.updates.at(-1)!.transform.viewScale).toBeGreaterThan(
       recording.painted[0]!.scale,
     );
@@ -659,5 +672,44 @@ describe("the page's picture state", () => {
     expect(indicator()).toBe('loading slow');
     act(() => render.setPictureState('another view', 1, { status: 'ready', slow: false }));
     expect(indicator()).toBe('loading slow');
+  });
+});
+
+describe('a zoom in motion', () => {
+  it('holds the page layers at their scale and stretches the page box, then catches up once at rest', async () => {
+    const renders: number[] = [];
+    function Layer() {
+      const page = usePage();
+      renders.push(page.transform.viewScale);
+      return <div data-layer="" />;
+    }
+    const { kernel } = await viewerWith(
+      [stagePlugin()],
+      <DocumentGate>
+        <Stage>{() => <Layer />}</Stage>
+      </DocumentGate>,
+      engineWith(1),
+    );
+    await act(() => kernel.documents.open(bytesInput('a')));
+    const stage = kernel.capability(StageToken as unknown as CapabilityToken<StageHostCapability>);
+    act(() => stage.setViewportSize({ width: 800, height: 600 }));
+    await waitFor(() => expect(renders.length).toBeGreaterThan(0));
+    const content = () => document.querySelector('[data-layer]')!.parentElement as HTMLElement;
+    const held = renders.length;
+    const scale = renders.at(-1)!;
+    const width = Number.parseFloat(content().style.width);
+
+    act(() => stage.zoomTo(stage.getZoomLevel() * 2));
+    act(() => stage.zoomTo(stage.getZoomLevel() * 1.5));
+    // Mid-zoom: the layer did not render again; its box keeps its size, zoomed to the new one.
+    expect(renders.length).toBe(held);
+    expect(content().style.width).toBe(`${width}px`);
+    expect(Number(content().style.zoom)).toBeCloseTo(3, 1);
+
+    // At rest: one render at the new scale, and no zoom left on the box.
+    await waitFor(() => expect(stage.isCameraResting()).toBe(true));
+    await waitFor(() => expect(renders.at(-1)).toBeCloseTo(scale * 3, 1));
+    expect(content().style.zoom).toBe('');
+    expect(Number.parseFloat(content().style.width)).toBeCloseTo(width * 3, 0);
   });
 });
