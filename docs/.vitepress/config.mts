@@ -50,6 +50,7 @@ function sidebar(prefix: '' | '/vi', vi: boolean): DefaultTheme.SidebarItem[] {
       items: [
         { text: t('Migration from EmbedPDF', 'Chuyển từ EmbedPDF'), link: p('/guide/migration') },
         { text: t('Benchmarks', 'Đo hiệu năng'), link: p('/guide/benchmarks') },
+        { text: t('Device benchmark', 'Đo trên máy của bạn'), link: p('/guide/device-benchmark') },
         { text: t('License & attribution', 'Giấy phép & ghi công'), link: p('/guide/license') },
         { text: t('Playground', 'Playground'), link: p('/playground') },
       ],

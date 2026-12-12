@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 
 import { startServer } from './server.mjs';
+import { pct, phaseStats } from './metrics.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(
@@ -61,7 +62,8 @@ const INSTRUMENT = () => {
   } catch {}
   // A page box is the element painted with the page background; it is blank while its base
   // picture (<img>) has not decoded. Sampled every frame: which visible pages are blank, and per
-  // page box how long after it became visible its picture first showed.
+  // page box how long after it became visible its picture first showed. (This runs in the page
+  // and can't import: keep it in step with PAGE_BOX_SELECTOR and isPainted in ./metrics.mjs.)
   P.pageLatency = []; // [tVisible, msToPaint, censored(0/1)]
   const seen = new Map();
   const isPainted = (box) => {
@@ -165,74 +167,7 @@ function browserPid(browser) {
 }
 
 // ---------------------------------------------------------------- stats
-const pct = (xs, p) => {
-  if (!xs.length) return NaN;
-  const s = [...xs].sort((a, b) => a - b);
-  return s[Math.min(s.length - 1, Math.floor((p / 100) * s.length))];
-};
-function frameStats(frames, t0, t1) {
-  const f = frames.filter((t) => t >= t0 && t <= t1);
-  const d = [];
-  for (let i = 1; i < f.length; i++) d.push(f[i] - f[i - 1]);
-  const span = f.length > 1 ? f[f.length - 1] - f[0] : 0;
-  return {
-    fps: span ? ((f.length - 1) * 1000) / span : 0,
-    p50: pct(d, 50),
-    p95: pct(d, 95),
-    p99: pct(d, 99),
-    maxFrame: d.length ? Math.max(...d) : NaN,
-    over16: d.length ? (100 * d.filter((x) => x > 17.5).length) / d.length : NaN,
-  };
-}
-function blankStats(samples, t0, t1) {
-  const s = samples.filter(([t]) => t >= t0 && t <= t1);
-  let visible = 0;
-  let blank = 0;
-  let anyBlank = 0;
-  for (const [, v, b] of s) {
-    visible += v;
-    blank += b;
-    if (b > 0) anyBlank++;
-  }
-  // Longest stretch of consecutive samples with a blank visible page.
-  let run = 0;
-  let longest = 0;
-  let prevT = null;
-  for (const [t, , b] of s) {
-    if (b > 0) {
-      run += prevT === null ? 0 : t - prevT;
-      longest = Math.max(longest, run);
-    } else run = 0;
-    prevT = t;
-  }
-  return {
-    blankPct: visible ? (100 * blank) / visible : 0, // share of visible page-samples that were blank
-    anyBlankPct: s.length ? (100 * anyBlank) / s.length : 0,
-    longestBlankMs: longest,
-  };
-}
-function latencyStats(lat, t0, t1) {
-  const l = lat.filter(([t]) => t >= t0 && t <= t1);
-  const ms = l.map(([, d]) => d);
-  return {
-    pagesSeen: l.length,
-    neverPaintedPct: l.length ? (100 * l.filter(([, , c]) => c).length) / l.length : 0,
-    paintP50: pct(ms, 50),
-    paintP95: pct(ms, 95),
-  };
-}
-function longTaskStats(tasks, loafs, t0, t1) {
-  const l = tasks.filter(([t]) => t >= t0 && t <= t1).map(([, d]) => d);
-  const f = (loafs ?? []).filter(([t]) => t >= t0 && t <= t1);
-  return {
-    longTasks: l.length,
-    longestTask: l.length ? Math.max(...l) : 0,
-    longTaskMs: l.reduce((a, b) => a + b, 0),
-    longFrames: f.length,
-    longestFrameWork: f.length ? Math.max(...f.map(([, d]) => d)) : 0,
-    longestBlocking: f.length ? Math.max(...f.map(([, , b]) => b)) : 0,
-  };
-}
+// The definitions live in ./metrics.mjs, shared with the docs site's device benchmark.
 
 // ---------------------------------------------------------------- driving
 async function scroll(page, pxPerSec, secs) {
@@ -328,10 +263,7 @@ async function runOnce(server, impl, pdf) {
   for (const [name, { t0, t1, memFrom, memTo }] of Object.entries(phases)) {
     const m = mem.slice(memFrom, memTo);
     result.phases[name] = {
-      ...frameStats(perf.frames, t0, t1),
-      ...blankStats(perf.blank, t0, t1),
-      ...longTaskStats(perf.longtasks, perf.loafs, t0, t1),
-      ...latencyStats(perf.pageLatency, t0, t1),
+      ...phaseStats(perf, t0, t1),
       rssMaxMB: m.length ? Math.max(...m.map((x) => x.rss)) : NaN,
       heapMaxMB: m.length ? Math.max(...m.map((x) => x.heap)) : NaN,
     };

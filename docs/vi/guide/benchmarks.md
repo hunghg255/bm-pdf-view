@@ -2,6 +2,10 @@
 
 Đo ngày 12/12/2026 bằng bộ công cụ trong [`bench/`](https://github.com/hunghg255/bm-pdf-view/tree/main/bench), so sánh bm-pdf-view với EmbedPDF gốc (build từ điểm fork) trên cùng một máy. Kết quả đầy đủ, theo từng vòng và từng bước, nằm trong [`bench/RESULTS.md`](https://github.com/hunghg255/bm-pdf-view/blob/main/bench/RESULTS.md).
 
+::: tip Đo trên máy của bạn
+Các con số này lấy từ một máy ảo không có GPU. Trang [Đo trên máy của bạn](./device-benchmark) chạy cùng kịch bản với cùng cách đo trên bất kỳ máy tính nào, ngay trong trình duyệt, chỉ bằng một nút bấm, và trả về kết quả để bạn dán gửi chúng tôi.
+:::
+
 ## Máy và phương pháp
 
 - Máy ảo x86-64 4 nhân (Intel Xeon, 2,1 GHz), RAM 16 GB, Linux, có thể dùng chung với việc khác.

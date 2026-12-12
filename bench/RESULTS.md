@@ -32,6 +32,9 @@ out 5 steps, and scrolls back up at 15,000 px/s. Frame times come from
 page with no picture yet); page paint is the time from a page entering the
 view to its picture; RSS is every Chromium process, sampled every 500 ms;
 "after GC" is after a forced garbage collection at the end.
+The metric definitions live in `bench/browser/metrics.mjs`, shared with the
+docs site's [device benchmark](../docs/guide/device-benchmark.md), which runs
+the same scenario in any browser on a real machine.
 
 | document | metric | upstream | round 1 | round 2 |
 |---|---|--:|--:|--:|

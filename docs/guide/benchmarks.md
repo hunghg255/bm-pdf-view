@@ -2,6 +2,10 @@
 
 Measured on 2026-12-12 with the harness in [`bench/`](https://github.com/hunghg255/bm-pdf-view/tree/main/bench), comparing bm-pdf-view with upstream EmbedPDF (built from the fork point) on the same machine. The full results, round by round and step by step, are in [`bench/RESULTS.md`](https://github.com/hunghg255/bm-pdf-view/blob/main/bench/RESULTS.md).
 
+::: tip Measure your own computer
+These numbers come from a virtual machine without a GPU. The [Device benchmark](./device-benchmark) runs the same scenario with the same metrics on any computer, in the browser, with one button, and gives back results to paste to us.
+:::
+
 ## Machine and method
 
 - A 4-core x86-64 VM (Intel Xeon, 2.1 GHz), 16 GB RAM, Linux, possibly shared with other work.
