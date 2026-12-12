@@ -138,6 +138,13 @@ export interface RenderHostCapability extends RenderCapability {
   getSourceKey(page: PageRef, options: RenderSourceOptions): string;
   /** The canonical viewport a desired scale conforms to for this page (always width-kind). */
   conformViewport(page: PageRef, scale: number): PageRenderViewport;
+  /**
+   * A picture of the page already kept at another size (the closest below
+   * the size `renderSource` would ask for, else above, else its thumbnail),
+   * to show stretched while that one renders. Null when none is kept. Never
+   * starts a render.
+   */
+  peekPlaceholder(page: PageRef, options: RenderSourceOptions): PageImage | null;
   getPaintSettings(): PaintSettings;
   /**
    * What the user may read of the parts a picture draws beside the page

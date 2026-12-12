@@ -79,6 +79,21 @@ export class RasterStore {
     return entry?.handle;
   }
 
+  /** Resolved handle if present, without touching its recency. */
+  peekQuiet(key: string): PageImageHandle | undefined {
+    return this.entries.get(key)?.handle;
+  }
+
+  /**
+   * Resolved handles whose key starts with `prefix`, without touching their
+   * recency: a placeholder lookup must not keep a stale picture alive.
+   */
+  *resolvedWithPrefix(prefix: string): IterableIterator<[string, PageImageHandle]> {
+    for (const [key, entry] of this.entries) {
+      if (entry.handle && key.startsWith(prefix)) yield [key, entry.handle];
+    }
+  }
+
   get size(): number {
     return this.entries.size;
   }

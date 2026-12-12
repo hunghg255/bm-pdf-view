@@ -77,11 +77,18 @@ const tile = {
 const IDLE: PictureState = { status: 'idle', slow: false };
 
 /** A render plugin whose view's handle records what the tile plane does with it. */
-function fakeRender() {
+function fakeRender(options: { keyByScale?: boolean } = {}) {
   /** Every demand the plane sends: the page, how wide it wants it, and the parts it draws. */
   const demands: { page: number; width: number; visible?: string; parts?: object }[] = [];
   /** The parts every whole-page picture is asked with. */
   const sources: object[] = [];
+  /** The scale every whole-page picture is asked at. */
+  const scales: number[] = [];
+  /** What `peekPlaceholder` hands out. */
+  let placeholder: object | null = null;
+  const keep = (next: object | null) => {
+    placeholder = next;
+  };
   let plan: TilePaintPlan = { engaged: true, paint: [tile], fetching: [], stamp: 'one' };
   /** Plan again: the same tile, with the same picture, as a new object (as the plugin hands it). */
   const replan = () => {
@@ -144,17 +151,20 @@ function fakeRender() {
     getPicturePainter: () => painter,
     getPaintSettings: () => paint,
     getLayerRights: () => rights,
-    getSourceKey: (page: PageRef) => `page-${page.objectNumber}`,
+    getSourceKey: (page: PageRef, { scale }: RenderSourceOptions) =>
+      options.keyByScale ? `page-${page.objectNumber}@${scale}` : `page-${page.objectNumber}`,
+    peekPlaceholder: () => placeholder,
     renderSource: (
       page: PageRef,
       {
-        scale: _scale,
+        scale,
         view: _view,
         signal: _signal,
         ...parts
       }: RenderSourceOptions & { signal?: AbortSignal },
     ) => {
       sources.push(parts);
+      scales.push(scale);
       if (failure) return Promise.reject(failure);
       const image = picture(`page-${page.objectNumber}`);
       return gate ? gate.then(() => image) : Promise.resolve(image);
@@ -194,6 +204,8 @@ function fakeRender() {
     plugin,
     demands,
     sources,
+    scales,
+    keep,
     view,
     createViewDemand,
     replan,
@@ -500,6 +512,55 @@ describe("the page's picture state", () => {
 
     act(() => rerender(shown(false)));
     expect(report.closed).toBe(true);
+  });
+
+  it('draws a kept picture of the page, stretched, while its own renders, and reports it loading meanwhile', async () => {
+    const render = fakeRender();
+    render.keep({
+      source: { kind: 'bitmap', bitmap: { width: 100, height: 133, name: 'kept', close() {} } },
+    });
+    const open = render.holdRenders();
+    const { kernel } = await viewerWith(
+      [render.plugin],
+      <PageView page={0} width={300}>
+        <RenderLayer />
+      </PageView>,
+      engineWith(1),
+    );
+    await act(() => kernel.documents.open(bytesInput('a')));
+    await waitFor(() => expect(basePicture().dataset.drew).toBe('kept'));
+    expect(basePicture().dataset.painted).toBe('placeholder');
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(render.reports[0]!.shown).toBe(0); // a stand-in is not the page's picture
+
+    open();
+    await waitFor(() => expect(basePicture().dataset.drew).toBe('page-1'));
+    expect(basePicture().dataset.painted).toBe('true');
+    await waitFor(() => expect(render.reports[0]!.shown).toBe(1));
+  });
+
+  it('asks for a picture at a new scale only once a zoom holds still', async () => {
+    const render = fakeRender({ keyByScale: true });
+    const shown = (width: number) => (
+      <PageView page={0} width={width}>
+        <RenderLayer />
+      </PageView>
+    );
+    const { kernel, rerender } = await viewerWith([render.plugin], shown(300), engineWith(1));
+    await act(() => kernel.documents.open(bytesInput('a')));
+    await waitFor(() => expect(basePicture().dataset.painted).toBe('true'));
+    expect(render.scales).toHaveLength(1);
+
+    // A zoom in motion: a new scale every frame, each stretching the picture shown.
+    for (const width of [320, 340, 360, 380]) {
+      act(() => rerender(shown(width)));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    expect(render.scales).toHaveLength(1);
+    await waitFor(() => expect(render.scales).toHaveLength(2));
+    expect(render.scales[1]).toBeCloseTo(render.scales[0]! * (380 / 300));
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(render.scales).toHaveLength(2);
   });
 
   it('reports another page in the same page view only once its own picture loaded', async () => {

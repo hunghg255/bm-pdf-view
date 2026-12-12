@@ -281,6 +281,40 @@ export function createRenderController(ctx: PluginContext<RenderState, RenderSet
     `${pageObjectNumber}|thumbnail|${layersKeyOf(layers)}|e${epochOf(pageObjectNumber, layers)}` +
     `${format ? `|f${format}` : ''}${quality !== undefined ? `|q${quality}` : ''}`;
 
+  /**
+   * A picture of the page already in the store at another size, to show
+   * while the one asked for renders: the closest width at or below `width`
+   * (a sharper one costs nothing to scale down, so the closest above comes
+   * next), else the page's thumbnail. Only pictures of the page as it is now
+   * (this epoch, these parts, this format) count. Null when there is none.
+   */
+  const placeholderOf = (
+    page: PageRef,
+    width: number,
+    layers: PageRenderLayers,
+  ): PageImageHandle | null => {
+    const format = currentStrategy().format;
+    const tail =
+      `|${layersKeyOf(layers)}|e${epochOf(page.objectNumber, layers)}` +
+      `${format ? `|f${format}` : ''}`;
+    const prefix = `${page.objectNumber}|w`;
+    let below: { width: number; handle: PageImageHandle } | null = null;
+    let above: { width: number; handle: PageImageHandle } | null = null;
+    for (const [key, handle] of store.resolvedWithPrefix(prefix)) {
+      if (!key.endsWith(tail)) continue;
+      const at = Number(key.slice(prefix.length, key.length - tail.length));
+      if (!Number.isFinite(at) || at === width) continue;
+      if (at < width) {
+        if (!below || at > below.width) below = { width: at, handle };
+      } else if (!above || at < above.width) {
+        above = { width: at, handle };
+      }
+    }
+    const sized = below ?? above;
+    if (sized) return sized.handle;
+    return store.peekQuiet(thumbnailKey(page.objectNumber, layers, format, undefined)) ?? null;
+  };
+
   // ── the raster store door (shared by both render doors and the tiles) ──
   function acquireRaster(
     page: PageRef,
@@ -769,6 +803,15 @@ export function createRenderController(ctx: PluginContext<RenderState, RenderSet
       );
     },
     conformViewport,
+    peekPlaceholder: (page, { scale, view: _view, thumbnail, ...options }) => {
+      if (thumbnail || !ctx.getPage(page)) return null;
+      const viewport = conformViewport(page, scale);
+      return placeholderOf(
+        page,
+        viewport.kind === 'width' ? viewport.width : 0,
+        layersOf(options),
+      );
+    },
     getPaintSettings: paintSettings,
     getLayerRights: rights,
     createViewDemand,

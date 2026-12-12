@@ -17,6 +17,11 @@
  * visible lifetime. Every decision — strategy ∧ policy conformance, want
  * sets, level settling, retention, release — is plugin-render's; anything
  * mid-gesture simply CSS-scales until the plugin hands down new pixels.
+ * Two paint-side rules keep zooms cheap: a page that already shows a picture
+ * asks for one at a new scale only once the scale has held still for 150 ms
+ * (the tiles' settle), and a page with nothing to show yet draws, stretched,
+ * a picture the plugin keeps of it at another size (or its thumbnail) while
+ * its own renders.
  */
 
 // One-line-per-feature: registration travels with the UI.
@@ -46,6 +51,7 @@ import {
   afterPresented,
   bindPaintedCanvas,
   drawBitmap,
+  type CanvasImageSource,
   pageLayersOf,
   pictureBitmap,
   partsDrawnTwice,
@@ -128,6 +134,8 @@ let warnedTileSize = false;
 
 /** The abort reason of a picture its page no longer wants: made once (a fresh `abort()` builds a DOMException each time). */
 const PICTURE_LEFT = new DOMException('the page no longer shows this picture', 'AbortError');
+/** How long a page's scale holds still before its picture is asked for again (the tiles' settle). */
+const ZOOM_SETTLE_MS = 150;
 
 export function RenderLayer(props: RenderLayerProps = {}) {
   const page = usePage();
@@ -252,12 +260,35 @@ function RasterLayer({
     });
   }, [render, page.documentId, page.view, thumbnail]);
 
+  // The scale of the picture the canvas shows (null: none yet, or a placeholder).
+  const drawnScale = useRef<number | null>(null);
   useEffect(() => {
     // A layer that paints part of the page arrived in this commit, after this
     // render read the page's layers: the render it causes fetches instead.
     if (pageLayersOf(page.ref).painted() !== painted) return;
     const controller = new AbortController();
-    (async () => {
+    const scale = page.transform.renderScale;
+    const shown = ref.current;
+    // Nothing on the canvas yet: show a picture of the page kept at another
+    // size (or its thumbnail), stretched, while this one renders.
+    if (shown && shown.dataset.painted === 'false' && !thumbnail) {
+      const kept = render.peekPlaceholder(page.ref, { scale, ...layers }) as CanvasImageSource | null;
+      const bitmap = kept?.source?.kind === 'bitmap' ? kept.source.bitmap : undefined;
+      if (bitmap && bitmap.width > 0) {
+        try {
+          drawBitmap(shown, bitmap);
+          shown.dataset.painted = 'placeholder';
+        } catch {
+          // Closed meanwhile (evicted): the page shows nothing until its own picture.
+        }
+      }
+    }
+    // A zoom in motion: the canvas shows the page at another scale, which CSS
+    // stretches to the new size, and asking for a picture at every step would
+    // render pictures nobody keeps. Ask once the scale holds still.
+    const zooming =
+      shown?.dataset.painted === 'true' && drawnScale.current !== null && drawnScale.current !== scale;
+    const fetchPicture = async () => {
       try {
         // The capability conforms this to the resolved render points and
         // collapses same-key asks in its raster store. A stale-closure scale
@@ -279,6 +310,7 @@ function RasterLayer({
           if (controller.signal.aborted || !canvas) return;
           drawBitmap(canvas, bitmap);
           canvas.dataset.painted = 'true';
+          drawnScale.current = scale;
           onDrawn.current?.();
         } finally {
           if (owned) bitmap.close();
@@ -287,8 +319,11 @@ function RasterLayer({
         // Aborted (camera moved / unmounted), or the render failed: the page can't show.
         if (!controller.signal.aborted) report.current?.failed(error);
       }
-    })();
+    };
+    const settle = zooming ? setTimeout(() => void fetchPicture(), ZOOM_SETTLE_MS) : null;
+    if (!zooming) void fetchPicture();
     return () => {
+      if (settle !== null) clearTimeout(settle);
       controller.abort(PICTURE_LEFT);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- sourceKey is the

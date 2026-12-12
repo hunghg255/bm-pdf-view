@@ -238,6 +238,37 @@ describe('policy conformance — the host door', () => {
     await fixture.kernel.destroy();
   });
 
+  it('peekPlaceholder hands out a kept picture of the page at another size, never one of an older epoch', async () => {
+    const fixture = await boot();
+    const page = toPageRef(11);
+    expect(fixture.render.peekPlaceholder(page, { scale: 0.5 })).toBeNull();
+    const small = fixture.render.renderSource(page, { scale: 0.25 }); // w153
+    const mid = fixture.render.renderSource(page, { scale: 0.5 }); // w306
+    fixture.tasks[0]!.resolve(image());
+    fixture.tasks[1]!.resolve(image());
+    const [smallImage, midImage] = await Promise.all([small, mid]);
+    expect(fixture.imageCalls).toHaveLength(2);
+    // The closest below the asked width, else the closest above; never the asked one itself.
+    expect(fixture.render.peekPlaceholder(page, { scale: 0.4 })).toBe(smallImage);
+    expect(fixture.render.peekPlaceholder(page, { scale: 0.8 })).toBe(midImage);
+    expect(fixture.render.peekPlaceholder(page, { scale: 0.1 })).toBe(smallImage);
+    expect(fixture.render.peekPlaceholder(page, { scale: 0.25 })).toBe(midImage);
+    // Another part set, another page: nothing kept.
+    expect(fixture.render.peekPlaceholder(page, { scale: 0.4, includeAnnotations: false })).toBeNull();
+    expect(fixture.render.peekPlaceholder(toPageRef(22), { scale: 0.4 })).toBeNull();
+    // Peeking starts no render.
+    expect(fixture.imageCalls).toHaveLength(2);
+    // The page changed: its old pictures no longer stand in for it.
+    fixture.render.invalidate({ pages: [page], scope: 'content' });
+    expect(fixture.render.peekPlaceholder(page, { scale: 0.4 })).toBeNull();
+    // Its thumbnail does, once kept.
+    const thumb = fixture.render.renderSource(page, { scale: 1, thumbnail: true });
+    fixture.tasks[2]!.resolve(image());
+    const thumbImage = await thumb;
+    expect(fixture.render.peekPlaceholder(page, { scale: 0.4 })).toBe(thumbImage);
+    await fixture.kernel.destroy();
+  });
+
   it('one consumer aborting a shared fetch leaves it alive; the last one aborts the engine call', async () => {
     const fixture = await boot({ policy: LATTICE });
     const controller = new AbortController();
