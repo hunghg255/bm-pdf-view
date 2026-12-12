@@ -41,7 +41,7 @@ jobs:
 
       - name: Publish dry run (exactly one package)
         run: |
-          pnpm -r publish --dry-run --no-git-checks 2>&1 | tee publish.log
+          pnpm -r publish --dry-run --no-git-checks --force 2>&1 | tee publish.log
           count=$(grep -c '^npm notice name:' publish.log || true)
           test "$count" = 1 || { echo "expected 1 package, npm would get $count"; exit 1; }
 
