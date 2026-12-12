@@ -138,7 +138,7 @@ Những gì trình duyệt tải về để hiện trang 1 (ứng dụng chỉ e
 | Các chunk nhỏ | 11 / 4 / 4 |
 | **Tổng** | **9283 / 3633 / 2745** |
 
-Phông dự phòng Do Thái và Ả Rập (415 / 210 / 186 KB) không còn được tải trừ khi bạn bật bằng `localEngine({ defaultFallbackFonts: true })`; bản 0.2.0 trở về trước tải chúng mỗi lần khởi động. Thư mục build còn chứa thêm hai bản mã worker (`embedpdf-worker.source`, `inline-transport`), là đường dự phòng cho worker ở origin khác và cho môi trường không có `Worker`; ngoài các trường hợp đó chúng không bao giờ được tải. Phục vụ `embedpdf.wasm` có nén (brotli: 2,5 MB) và header cache dài hạn.
+Phông dự phòng Do Thái và Ả Rập (415 / 210 / 186 KB) không còn được tải trừ khi bạn bật bằng `localEngine({ defaultFallbackFonts: true })`; bản 0.3.0 trở về trước tải chúng mỗi lần khởi động. Thư mục build còn chứa thêm hai bản mã worker (`embedpdf-worker.source`, `inline-transport`), là đường dự phòng cho worker ở origin khác và cho môi trường không có `Worker`; ngoài các trường hợp đó chúng không bao giờ được tải. Phục vụ `embedpdf.wasm` có nén (brotli: 2,5 MB) và header cache dài hạn.
 
 ```sh
 pnpm build

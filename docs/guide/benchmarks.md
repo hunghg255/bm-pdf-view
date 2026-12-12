@@ -138,7 +138,7 @@ What the browser downloads to show page 1 (engine-only app, an 8-page PDF):
 | Small chunks | 11 / 4 / 4 |
 | **Total** | **9283 / 3633 / 2745** |
 
-The Hebrew and Arabic fallback fonts (415 / 210 / 186 KB) are no longer downloaded unless you turn them on with `localEngine({ defaultFallbackFonts: true })`; 0.2.0 and earlier loaded them at every boot. The dist also holds two more copies of the worker code (`embedpdf-worker.source`, `inline-transport`), the fallbacks for a worker on another origin and for a browser context without `Worker`; they are never downloaded otherwise. Serve `embedpdf.wasm` compressed (brotli: 2.5 MB) with long-lived cache headers.
+The Hebrew and Arabic fallback fonts (415 / 210 / 186 KB) are no longer downloaded unless you turn them on with `localEngine({ defaultFallbackFonts: true })`; 0.3.0 and earlier loaded them at every boot. The dist also holds two more copies of the worker code (`embedpdf-worker.source`, `inline-transport`), the fallbacks for a worker on another origin and for a browser context without `Worker`; they are never downloaded otherwise. Serve `embedpdf.wasm` compressed (brotli: 2.5 MB) with long-lived cache headers.
 
 ```sh
 pnpm build

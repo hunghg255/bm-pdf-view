@@ -323,8 +323,11 @@ Apps (`bench/coldstart/apps/`): `pdfjs` = pdfjs-dist 6.5.438, `getDocument`
 and one canvas, its standard worker; `pdfjs-viewer` = its `PDFViewer`
 component (page-width); `engine` = `localEngine()`, the README pattern (fetch
 the PDF, open, render page 1 as a bitmap); `viewer` = the registry's
-`pdf-viewer`. `@base` = the same app against `main` before this round
-(a588832); the others are this round's build.
+`pdf-viewer`. `@base` = the same app against `main` at a588832, before
+this work; the others are a588832 plus this work. Both were measured before
+0.3.0's rendering commits (681c827..0d2a9ed: opaque picture canvases, layers
+held during zoom, capped annotation pictures) were on `main`; those change
+how pictures are painted and zoomed, not the boot.
 
 `node bench/coldstart/coldstart.mjs --runs 3 --rtt 2,2 --base ../wt-cold-base`
 (with `--apps pdfjs,pdfjs-viewer,engine,engine@base,viewer,viewer@base`).
