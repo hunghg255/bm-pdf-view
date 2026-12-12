@@ -85,7 +85,10 @@ describe.skipIf(!existsSync(join(dist, 'embedpdf.js')))('zod on the snippet’s 
     // The panels and dialogs the viewer fetches once the document shows.
     await page.waitForTimeout(1500);
     await Promise.all(reads);
-    const holding = scripts.filter(({ text }) => holdsZod(text)).map(({ path }) => path);
+    // Each PDFium worker of the render pool loads the worker's script: count each script once.
+    const holding = [
+      ...new Set(scripts.filter(({ text }) => holdsZod(text)).map(({ path }) => path)),
+    ];
     expect(workers).toContain('/embedpdf-worker.js');
     expect(holding).toEqual(['/embedpdf-worker.js']);
     await page.close();
@@ -169,7 +172,10 @@ describe.skipIf(!existsSync(join(dist, 'index.js')))('zod in an npm app’s firs
       await page.goto(`${origin}/index.html`);
       await waitForDocument(page);
       await Promise.all(reads);
-      const holding = scripts.filter(({ text }) => holdsZod(text)).map(({ path }) => path);
+      // Each PDFium worker of the render pool loads the worker's script: count each script once.
+    const holding = [
+      ...new Set(scripts.filter(({ text }) => holdsZod(text)).map(({ path }) => path)),
+    ];
       expect(holding).toHaveLength(1);
       const firstLoad = [...firstLoadChunks(outDir).keys()].map((file) => `/assets/${file}`);
       expect(firstLoad).not.toContain(holding[0]);

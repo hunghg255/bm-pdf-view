@@ -184,6 +184,53 @@ function createWasmFileAccess(
         throw error;
       }
     },
+    fromReader(size, read) {
+      if (size > 0xffffffff) {
+        throw new RangeError('FPDF_FILEACCESS on wasm supports files up to 4 GiB');
+      }
+      const structPtr = mem.alloc(12);
+      let callback: Callback | null = null;
+      let closed = false;
+      try {
+        callback = callbacks.register('iiiii', (_param, position, outPtr, length) => {
+          const begin = Number(position);
+          const count = Number(length);
+          if (
+            !Number.isSafeInteger(begin) ||
+            !Number.isSafeInteger(count) ||
+            begin < 0 ||
+            count < 0 ||
+            begin + count > size
+          ) {
+            return 0;
+          }
+          try {
+            const bytes = read(begin, count);
+            if (bytes.byteLength !== count) return 0;
+            mem.writeBytes(toPtr(outPtr as number), bytes);
+            return 1;
+          } catch {
+            return 0;
+          }
+        });
+        mem.poke(structPtr, 'i32', size, 0);
+        mem.poke(structPtr, 'i32', toNumber(callback), 4);
+        mem.poke(structPtr, 'i32', 0, 8);
+        return {
+          ptr: structPtr,
+          close() {
+            if (closed) return;
+            closed = true;
+            callbacks.dispose(callback as Callback);
+            mem.free(structPtr);
+          },
+        };
+      } catch (error) {
+        if (callback) callbacks.dispose(callback);
+        mem.free(structPtr);
+        throw error;
+      }
+    },
     fromNodeFile() {
       throw new Error('fromNodeFile() is not available on the WebAssembly runtime (native runtimes are not shipped)');
     },

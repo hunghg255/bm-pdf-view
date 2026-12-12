@@ -1,7 +1,7 @@
 // Browser stress benchmark: the real viewer (snippet build: <embedpdf-viewer>, React-on-Preact
 // chrome, the engine in its Web Worker) in headless Chromium, driven by real wheel input.
 //
-//   node bench/browser/stress.mjs [--impl ours|upstream|both] [--pdf scans-1000.pdf] [--runs 1]
+//   node bench/browser/stress.mjs [--impl ours|upstream|both|a,b,...] [--pdf scans-1000.pdf] [--runs 1] [--idle secs]
 //
 // Per run it records, in the page: rAF frame times, long tasks, a 10 Hz sample of which visible
 // pages are still blank, and from Node the RSS of every Chromium process plus the page's JS heap.
@@ -309,8 +309,10 @@ async function runOnce(server, impl, pdf) {
   await phase('settle4', () => page.waitForTimeout(2000));
   clearInterval(memTimer);
   }
-  // Retained memory: force a GC (--expose-gc) and sample once more.
+  // Retained memory: force a GC (--expose-gc) and sample once more; --idle N
+  // first leaves the viewer idle for N seconds (render workers retire when idle).
   let afterGC = null;
+  if (+args.idle > 0) await page.waitForTimeout(+args.idle * 1000);
   try {
     await page.evaluate(() => globalThis.gc?.());
     await page.waitForTimeout(500);

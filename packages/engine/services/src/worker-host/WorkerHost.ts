@@ -543,6 +543,7 @@ export class WorkerHost {
         case 'open.fatMem':
         case 'open.layerMemBase':
         case 'open.layerFileBase':
+        case 'open.sharedBase':
           resultPack = this.handleOpen(msg);
           break;
         case 'metadata.read':
@@ -881,7 +882,10 @@ export class WorkerHost {
   }
 
   private handleOpen(req: OpenWorkerRequest): WirePack<WorkerResultPayload<PdfCoordinates>> {
-    const key = sessionKey(req.docId, req.kind === 'open.fatMem' ? undefined : req.layerName);
+    const key = sessionKey(
+      req.docId,
+      req.kind === 'open.fatMem' || req.kind === 'open.sharedBase' ? undefined : req.layerName,
+    );
     if (this.sessions.has(key)) {
       throw new EngineError(EngineErrorCode.InvalidArg, `document session already open: ${key}`);
     }
@@ -896,6 +900,18 @@ export class WorkerHost {
     if (req.kind === 'open.fatMem') {
       const bytes = new Uint8Array(req.bytes);
       load = (password) => this.openBytesAsLayer(session, bytes, password);
+    } else if (req.kind === 'open.sharedBase') {
+      const reader = sharedBytesReader(req.source);
+      load = (password) => {
+        const base = this.baseDocuments.acquireReaderBase({
+          key: `shared-open:${generateUuid()}`,
+          size: reader.size,
+          read: reader.read,
+          password,
+        });
+        session.openFromHandle(openLayerDocument(this.runtime, base, { kind: 'fresh' }, password));
+        session.persistLayerArtifact = false;
+      };
     } else if (req.kind === 'open.layerMemBase') {
       const baseBytes = new Uint8Array(req.baseBytes);
       load = (password) => {
@@ -3056,6 +3072,67 @@ function isPasswordOpenError(error: unknown): boolean {
  * `securityStateFromProbe` + `passwordPromptFromState` on the client
  * turn this into `passwordPrompt: { state: 'required' }`.
  */
+/**
+ * Range reads of a document whose bytes another worker holds
+ * (`open.sharedBase`). A buffer is read in place. A `Blob` is read with
+ * `FileReaderSync` (a worker API) in 256 KiB chunks, the last 32 kept: PDFium
+ * reads small, mostly nearby ranges (an object, then its stream).
+ */
+function sharedBytesReader(source: Blob | ArrayBuffer | SharedArrayBuffer): {
+  size: number;
+  read: (offset: number, length: number) => Uint8Array;
+} {
+  if (typeof Blob === 'undefined' || !(source instanceof Blob)) {
+    const bytes = new Uint8Array(source as ArrayBuffer);
+    return { size: bytes.byteLength, read: (offset, length) => bytes.subarray(offset, offset + length) };
+  }
+  const Reader = (globalThis as { FileReaderSync?: new () => { readAsArrayBuffer(blob: Blob): ArrayBuffer } })
+    .FileReaderSync;
+  if (!Reader) {
+    throw new EngineError(EngineErrorCode.NotImplemented, 'a shared Blob can only be opened in a worker');
+  }
+  const reader = new Reader();
+  const blob = source;
+  const CHUNK = 256 * 1024;
+  const KEEP = 32;
+  const chunks = new Map<number, Uint8Array>();
+  const chunk = (index: number): Uint8Array => {
+    let bytes = chunks.get(index);
+    if (bytes) {
+      chunks.delete(index);
+    } else {
+      const start = index * CHUNK;
+      bytes = new Uint8Array(reader.readAsArrayBuffer(blob.slice(start, Math.min(blob.size, start + CHUNK))));
+      if (chunks.size >= KEEP) chunks.delete(chunks.keys().next().value as number);
+    }
+    chunks.set(index, bytes); // most recent last
+    return bytes;
+  };
+  return {
+    size: blob.size,
+    read(offset, length) {
+      const first = Math.floor(offset / CHUNK);
+      const last = Math.floor((offset + length - 1) / CHUNK);
+      if (length > 0 && first === last) {
+        const start = offset - first * CHUNK;
+        return chunk(first).subarray(start, start + length);
+      }
+      if (length > 4 * CHUNK) {
+        // A large stream (a page's scanned image): read it in one go, past the cache.
+        return new Uint8Array(reader.readAsArrayBuffer(blob.slice(offset, offset + length)));
+      }
+      const out = new Uint8Array(length);
+      for (let index = first; index <= last && length > 0; index++) {
+        const bytes = chunk(index);
+        const from = Math.max(offset, index * CHUNK);
+        const to = Math.min(offset + length, index * CHUNK + bytes.byteLength);
+        out.set(bytes.subarray(from - index * CHUNK, to - index * CHUNK), from - offset);
+      }
+      return out;
+    },
+  };
+}
+
 function passwordRequiredProbe() {
   return {
     encryptionState: 'encrypted' as const,

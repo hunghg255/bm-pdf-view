@@ -88,6 +88,10 @@ export class LazyTransport implements Transport {
     void this.start();
   }
 
+  capacity(): number {
+    return this.inner?.capacity?.() ?? 0;
+  }
+
   onMessage(handler: (msg: WorkerResponse) => void): () => void {
     this.listeners.add(handler);
     return () => {

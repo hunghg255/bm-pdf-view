@@ -36,6 +36,7 @@ import {
   WorkerStartError,
 } from './transport/BrowserWorkerTransport';
 import { LazyTransport, type LazyTransportOptions } from './transport/LazyTransport';
+import { defaultWorkers, PoolTransport } from './transport/PoolTransport';
 import type { Transport } from './transport/Transport';
 import { allowWorkerUrl, createWorkerBlobUrl, startWorker } from './trusted-types';
 import {
@@ -61,6 +62,8 @@ export type { LocalEngineOptions } from './LocalEngine';
 export type { Transport } from './transport/Transport';
 export { BrowserWorkerTransport } from './transport/BrowserWorkerTransport';
 export { LazyTransport } from './transport/LazyTransport';
+export { PoolTransport } from './transport/PoolTransport';
+export type { PoolTransportOptions } from './transport/PoolTransport';
 export type { WorkerRequest, WorkerResponse } from './worker/protocol';
 export type { EngineWorkerInit } from './worker/bootstrap';
 export { LocalDocumentAnnotationsService } from './document/LocalDocumentAnnotationsService';
@@ -353,11 +356,28 @@ export interface LocalEngineRecipeOptions extends WasmSourceOptions {
    * blob: URL when the scripts are on another origin than the page, or a dev
    * server prebundled the package without the file (Vite 7 and older). Pass a
    * same-origin URL to a copied `workers/embedpdf-worker.js` to serve it
-   * yourself, or a `() => Worker` thunk (called once at boot) for full
+   * yourself, or a `() => Worker` thunk (called once per worker) for full
    * control — a custom worker build, a shared lifecycle, ... A live `Worker`
    * also works, but the thunk form keeps construction fully allocation-free.
    */
   worker?: WorkerSource;
+  /**
+   * How many PDFium workers render pages (the primary, which also does every
+   * other job, plus render-only readers). Readers start at the first open of
+   * a document from bytes, share its bytes (a `Blob`, or a
+   * `SharedArrayBuffer` where the page is cross-origin isolated; never a copy
+   * each) and render its pages in parallel while nobody has changed it; the
+   * first write sends everything back to the primary. Each reader is its own
+   * wasm instance, whose memory grows to a few hundred MB while it decodes
+   * large scans; a reader idle for 15 s is retired, which gives that memory
+   * back, and starts again when renders could use it. Default
+   * `min(navigator.hardwareConcurrency - 2, 3)` (at least 1: the cores left
+   * after the main thread and the compositor), lowered to 2 where
+   * `navigator.deviceMemory` reports 4 GB or less and to 1 at 2 GB or less;
+   * `1` keeps one worker. Ignored with a live `Worker` as `worker`, and where
+   * PDFium runs in this thread.
+   */
+  renderWorkers?: number;
   /**
    * The image-encoder worker pool's delivery — see
    * {@link EncoderWorkerSource}. Omit for the default, delivered like
@@ -452,9 +472,19 @@ export function localEngine(options: LocalEngineRecipeOptions = {}): LocalEngine
     if (spawned.status === 'rejected') {
       throw spawned.reason;
     }
-    const inner = spawned.value;
+    const primary = spawned.value;
+    const readers = inThisThread ? 0 : readerCount(options);
+    const inner =
+      readers > 0
+        ? new PoolTransport(primary, {
+            spawnReader: boot.spawn,
+            readers,
+            depth: options.concurrency ?? WORKER_PIPELINE_DEPTH,
+          })
+        : primary;
     try {
       if (resolvedFonts.status === 'rejected') throw resolvedFonts.reason;
+      // Through the pool, which replays them to every reader it starts.
       await registerBootFonts(inner, engine.fonts, resolvedFonts.value);
       return inner;
     } catch (error) {
@@ -476,6 +506,25 @@ export function localEngine(options: LocalEngineRecipeOptions = {}): LocalEngine
     signedDocumentPolicy: options.signedDocumentPolicy,
   });
   return engine;
+}
+
+/** The render-only workers besides the primary: see `renderWorkers`. */
+function readerCount(options: LocalEngineRecipeOptions): number {
+  // A live Worker is one worker: there is nothing to start more from.
+  if (typeof options.worker === 'object' && options.worker !== null) return 0;
+  const cores =
+    typeof navigator !== 'undefined' && navigator.hardwareConcurrency > 0
+      ? navigator.hardwareConcurrency
+      : 1;
+  return Math.max(0, Math.floor(options.renderWorkers ?? defaultWorkers(cores, deviceMemory())) - 1);
+}
+
+function deviceMemory(): number | undefined {
+  const memory =
+    typeof navigator !== 'undefined'
+      ? (navigator as { deviceMemory?: unknown }).deviceMemory
+      : undefined;
+  return typeof memory === 'number' && memory > 0 ? memory : undefined;
 }
 
 /**

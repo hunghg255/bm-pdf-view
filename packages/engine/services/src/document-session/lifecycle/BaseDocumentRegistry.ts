@@ -116,6 +116,43 @@ export class BaseDocumentRegistry {
   }
 
   /**
+   * A base PDFium reads through `read(offset, length)` (bytes shared with
+   * another worker), never copied whole into the heap. The same base as a
+   * memory one otherwise.
+   */
+  acquireReaderBase(opts: {
+    key: string;
+    size: number;
+    read: (offset: number, length: number) => Uint8Array;
+    password?: string | null;
+  }): AcquiredBaseDocument {
+    const existing = this.retain(opts.key);
+    if (existing) return existing;
+    const { fn } = this.runtime;
+    const stack = new CloseStack();
+    try {
+      const access = this.runtime.fileAccess.fromReader(opts.size, opts.read);
+      stack.push(() => access.close());
+      const basePtr = fn.EPDF_LoadBaseDocument(access.ptr, opts.password ?? '');
+      if (!basePtr) {
+        throw baseOpenError(this.runtime, opts.password);
+      }
+      setRuntimeOwnerPermissionsIfEncrypted(this.runtime, basePtr);
+      stack.push(() => fn.EPDF_ReleaseBaseDocument(basePtr));
+      return this.insert({
+        key: opts.key,
+        kind: 'memory',
+        basePtr,
+        refs: 1,
+        close: () => stack.close(),
+      });
+    } catch (error) {
+      stack.close();
+      throw error;
+    }
+  }
+
+  /**
    * One more retain on a base already in the registry (a session holds one
    * for its lifetime, so its key is live while it is open), or null. The
    * way a signing candidate reopens over its session's own base without

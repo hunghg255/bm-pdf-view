@@ -43,6 +43,12 @@ export interface PdfRuntimeFileAccess {
    * Browser base documents should prefer EPDF_LoadMemBaseDocument64().
    */
   fromMemory(bytes: Uint8Array | ArrayBuffer): PdfFileAccessHandle;
+  /**
+   * A file of `size` bytes that PDFium reads through `read(offset, length)`,
+   * which returns exactly those bytes (a shared buffer, a `Blob` read in a
+   * worker): the document is never copied whole into the runtime's heap.
+   */
+  fromReader(size: number, read: (offset: number, length: number) => Uint8Array): PdfFileAccessHandle;
   /** Native/node only: range-reads a local file without loading it into JS. */
   fromNodeFile(path: string): PdfFileAccessHandle;
   /** Native/node only: the bytes `[offset, offset + length)` of a local file (short at EOF). */

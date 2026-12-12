@@ -246,10 +246,31 @@ export interface OpenLayerFileBaseWorkerRequest {
   reserveObjectNumbers?: number;
 }
 
+/**
+ * Open a read-only copy of a document whose bytes another worker holds, for
+ * a render worker of a pool. The bytes are shared, never copied whole: a
+ * `SharedArrayBuffer` or an `ArrayBuffer` is read in place, a `Blob` is
+ * range-read on demand (`FileReaderSync`, so only in a worker). The session
+ * renders like any other; the pool never sends it a write.
+ */
+export interface OpenSharedBaseWorkerRequest {
+  kind: 'open.sharedBase';
+  effect: 'open';
+  jobId: WorkerJobId;
+  docId: string;
+  source: Blob | ArrayBuffer | SharedArrayBuffer;
+  password: string | null;
+  signedDocumentPolicy?: SignedDocumentPolicy;
+  /** As on `open.fatMem`; a render-only copy never needs any. */
+  objectNumbers?: 'session' | 'caller';
+  reserveObjectNumbers?: number;
+}
+
 export type OpenWorkerRequest =
   | OpenFatMemoryWorkerRequest
   | OpenLayerMemoryBaseWorkerRequest
-  | OpenLayerFileBaseWorkerRequest;
+  | OpenLayerFileBaseWorkerRequest
+  | OpenSharedBaseWorkerRequest;
 
 // ---------------------------------------------------------------------------
 // Digital signatures (read side) and the saved version.

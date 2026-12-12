@@ -301,7 +301,9 @@ export class WorkerQueue implements JobQueue {
     for (;;) {
       const job = this.pick();
       if (!job) return;
-      if (this.inFlight >= this.maxConcurrency) {
+      // A pool of workers takes one pipeline per worker that can render.
+      const limit = Math.max(this.maxConcurrency, this.transport.capacity?.() ?? 0);
+      if (this.inFlight >= limit) {
         this.preemptFor(job);
         return;
       }

@@ -24,6 +24,12 @@ export interface Transport {
    */
   start?(): Promise<void>;
 
+  /**
+   * Optional: how many jobs the queue may keep sent now, when the transport
+   * can take more than the queue's own concurrency (a pool of workers).
+   */
+  capacity?(): number;
+
   /** Subscribe to responses. Returns an unsubscribe function. */
   onMessage(handler: (msg: WorkerResponse) => void): () => void;
 
