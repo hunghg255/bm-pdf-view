@@ -1,6 +1,6 @@
 {
   "name": "bm-pdf-view",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": false,
   "description": "A headless PDF viewer engine: PDFium compiled to WebAssembly in a Web Worker, the kernel, every plugin and the DOM helpers, in one package with a subpath each. The React UI is added with the shadcn CLI.",
   "type": "module",

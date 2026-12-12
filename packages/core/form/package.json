@@ -1,6 +1,6 @@
 {
   "name": "@bm-pdf-view/core-form",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Draws PDF form fields for EmbedPDF as the engine draws them. No DOM.",
   "type": "module",

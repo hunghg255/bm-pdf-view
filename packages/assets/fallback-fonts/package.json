@@ -1,6 +1,6 @@
 {
   "name": "@bm-pdf-view/default-fallback-fonts",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "The fonts the EmbedPDF engine writes Hebrew and Arabic with: Noto Sans Hebrew and Noto Naskh Arabic, regular and bold.",
   "type": "module",

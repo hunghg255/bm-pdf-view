@@ -1,6 +1,6 @@
 {
   "name": "@bm-pdf-view/plugin-selection",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Text selection for EmbedPDF: selecting and copying a document's text.",
   "type": "module",
