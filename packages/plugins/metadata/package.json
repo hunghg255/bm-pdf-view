@@ -1,6 +1,6 @@
 {
   "name": "@bm-pdf-view/plugin-metadata",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Metadata for EmbedPDF: reads and changes a document's title, author and your own fields.",
   "type": "module",
