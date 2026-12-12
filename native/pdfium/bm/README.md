@@ -332,21 +332,53 @@ code-block decoding (the outer column/row of code-blocks in every band):
 |---|---|---|---|---|
 | scan-jpx 1x (1/2) | 90.1 | 76.7 | 128.7 | 200.0 |
 | scan-jpx 2x (full) | 261.3 | 211.8 | 218.7 | 204.8 |
-| scan-jpx thumb (1/8) | 11.3 | 10.4 | 78.2 | 201.7 |
+| scan-jpx 0.2x (1/8), exact | 11.3 | 10.4 | 78.2 | 201.7 |
 | color-jpx 1x (1/4) | 76.0 | 70.5 | 163.8 | 611.0 |
 | color-jpx 2x (1/2) | 232.2 | 204.6 | 285.2 | 599.8 |
-| color-jpx thumb (1/16) | 8.32 | 7.95 | 145.8 | 579.8 |
+| color-jpx 0.2x (1/16), exact | 8.32 | 7.95 | 145.8 | 579.8 |
 
 (`bench.mjs compare --rounds 3`; "always full resolution" is a build that
 never skips levels for JPX, the simple fallback, which also needs 72 MiB more
 heap here.)
 
-- JPX pages drawn small are 1.7-18x slower than before. This is the price of
-  a correct edge.
+- JPX page pictures drawn small are 1.7-18x slower than before. This is the
+  price of a correct edge. Thumbnails skip it (below).
 - They are still 1.5-4x faster than decoding at full resolution, and the heap
   is unchanged.
 - Nothing else changes speed: over the whole `bench.mjs` set (5 rounds), every
   non-JPX fixture is within noise. embedpdf.wasm grows by 4.7 KB.
+
+**Thumbnails take the fast path.** The render flag
+`EPDF_RENDER_FAST_IMAGE_EDGES` (0x10000, in `public/epdf_view.h`) skips the
+edge zones: the reduced level is used as it is (whole, with the size fix).
+The engine sets it for `{ kind: 'thumbnail' }` pictures only
+(`PageRenderReader`), so the thumbnail rail is fast and every page picture
+keeps the exact edge.
+
+- `CPDF_RenderOptions` carries the flag. `CPDF_ImageLoader` holds a
+  `CPDF_DIB::ScopedFastJpxEdges` around its decodes, and `LoadJpxBitmap()`
+  reads it.
+- A fast decode is marked on its DIB (`HasFastJpxEdges()`). The page image
+  cache reuses it for fast renders only, and it never enters the decoded image
+  store, which serves exact renders too. A fast render may reuse an exact
+  decode.
+- `jpx-thumbnail-edges.test.ts` (engine) renders a thumbnail and then a page
+  picture of the same size (same resolution level) on the same document. The
+  page picture must match its Flate twin and be byte-identical to one
+  rendered without a thumbnail first. The thumbnail must show the fast edge.
+- Renders without the flag are byte-identical to the exact build (all
+  `compare-pixels.mjs` fixtures and the edge checks).
+- Fast renders are byte-identical to the size-fix-only runtime (dde9be1). So a
+  thumbnail's JPX edge has that runtime's error, up to 84 against the full
+  decode.
+- `bench.mjs` renders its thumbnails with the flag, as the engine does.
+
+| ms per page | exact (flag off) | thumbnail (flag on) |
+|---|---|---|
+| scan-jpx 0.2x | 78.6 | 10.7 |
+| color-jpx 0.2x | 161.2 | 8.73 |
+| scan-jpx at the engine's 512 px thumbnail | 102.7 | 29.3 |
+| color-jpx at the engine's 512 px thumbnail | 174.3 | 67.9 |
 
 - Tried: decoding the zones from a coarser level (cheaper, not exact).
 - Tried: reusing one codec for all the areas. openjpeg allows repeated area
@@ -374,8 +406,9 @@ Run on Node 22.
 "no-reduce" is the same build with `BM_JPEG_REDUCED=0` (all changes except
 the JPEG one). It shows how much the JPEG change adds.
 
-The JPX rows predate the JPX edge fix. It makes JPX drawn small slower; see
-"Fixed: JPX edges at reduced resolution" for the current numbers.
+The JPX rows predate the JPX edge fix. It makes JPX page pictures drawn small
+slower (thumbnails keep the fast path); see "Fixed: JPX edges at reduced
+resolution" for the current numbers.
 
 | fixture | 1x base -> final | 2x base -> final | thumb base -> final | thumb, no-reduce |
 |---|---|---|---|---|

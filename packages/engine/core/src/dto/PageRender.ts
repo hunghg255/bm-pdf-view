@@ -185,6 +185,10 @@ export type PageRenderViewport =
       /**
        * A thumbnail: the whole page, {@link PAGE_THUMBNAIL_SIZE} pixels on its
        * long side. Needs `doc.render.thumbnail`, which `doc.render` includes.
+       * A preview: JPEG 2000 images in it are decoded the fast way, at a
+       * reduced resolution without the exact edge every other picture gets,
+       * so a line on such an image's very edge may come out lighter or darker
+       * than in a full decode. Other pictures never reuse its decode.
        */
       kind: 'thumbnail';
     }

@@ -19,7 +19,9 @@
 //   sizes         FPDF_GetPageSizeByIndexF for every page (viewer layout), same doc
 //   render1x      load + render + close of the first `pages` pages at 72 dpi (scale 1)
 //   render2x      same at scale 2 (144 dpi), on a fresh document
-//   thumb         same at scale 0.2 (A4 -> 119x168 px thumbnails), on a fresh document
+//   thumb         same at scale 0.2 (A4 -> 119x168 px thumbnails), on a fresh document,
+//                 with EPDF_RENDER_FAST_IMAGE_EDGES as the engine renders thumbnails
+//                 (runtimes without the flag ignore it)
 //   Pages are spread evenly over the document (all of a 1500-page file is reachable).
 //   The table also gives per-page times (ms/page).
 //   text          FPDFText_LoadPage + CountChars + GetText of the same pages, fresh doc
@@ -107,6 +109,8 @@ export async function loadRuntime(libDir) {
 const FPDF_ANNOT = 0x01;
 const FPDF_REVERSE_BYTE_ORDER = 0x10;
 const FPDFBitmap_BGRA = 4;
+/** bm-pdf-view runtime: JPX at reduced resolution without the exact edge (thumbnails). */
+export const EPDF_RENDER_FAST_IMAGE_EDGES = 0x10000;
 
 export function openDoc(m, bytes) {
   const buf = m._malloc(bytes.length);
@@ -128,7 +132,7 @@ export function openDoc(m, bytes) {
 }
 
 /** Render one page; returns { width, height, pixels? } (pixels copied when keep). */
-export function renderPage(m, doc, index, scale, keep = false) {
+export function renderPage(m, doc, index, scale, keep = false, extraFlags = 0) {
   const page = m._FPDF_LoadPage(doc, index);
   if (!page) throw new Error(`FPDF_LoadPage(${index}) failed`);
   const width = Math.max(1, Math.round(m._FPDF_GetPageWidthF(page) * scale));
@@ -137,7 +141,7 @@ export function renderPage(m, doc, index, scale, keep = false) {
   const pix = m._malloc(stride * height);
   const bmp = m._FPDFBitmap_CreateEx(width, height, FPDFBitmap_BGRA, pix, stride);
   m._FPDFBitmap_FillRect(bmp, 0, 0, width, height, 0xffffffff);
-  m._FPDF_RenderPageBitmap(bmp, page, 0, 0, width, height, 0, FPDF_ANNOT | FPDF_REVERSE_BYTE_ORDER);
+  m._FPDF_RenderPageBitmap(bmp, page, 0, 0, width, height, 0, FPDF_ANNOT | FPDF_REVERSE_BYTE_ORDER | extraFlags);
   let pixels = null;
   if (keep) pixels = m.HEAPU8.slice(pix >>> 0, (pix >>> 0) + stride * height);
   m._FPDFBitmap_Destroy(bmp);
@@ -202,7 +206,8 @@ async function run(args) {
         d.close();
         d = openDoc(m, bytes);
         const t0 = performance.now();
-        for (const p of indices) renderPage(m, d.doc, p, SCALES[key]);
+        const extra = key === 'thumb' ? EPDF_RENDER_FAST_IMAGE_EDGES : 0;
+        for (const p of indices) renderPage(m, d.doc, p, SCALES[key], false, extra);
         if (keep) samples[key].push(performance.now() - t0);
       }
       d.close();

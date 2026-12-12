@@ -29,6 +29,13 @@ const EPDF_RENDER_WIDGETS = 0x8000;
  * annotations and widgets draw by their `print` flag (no-view ones too).
  */
 const FPDF_PRINTING = 0x800;
+/**
+ * `EPDF_RENDER_FAST_IMAGE_EDGES` (bm-pdf-view runtime): JPEG 2000 images drawn
+ * at a reduced resolution take the reduced level as it is, without the
+ * full-resolution decodes that make their edges exact. Thumbnails only: a fast
+ * decode is never reused by a render without the flag.
+ */
+const EPDF_RENDER_FAST_IMAGE_EDGES = 0x10000;
 const FPDF_RENDER_TOBECONTINUED = 1;
 const FPDF_RENDER_DONE = 2;
 
@@ -75,6 +82,9 @@ export class PageRenderReader {
       if (layers.includeAnnotations) flags |= FPDF_RENDER_ANNOT;
       if (layers.includeFormFields) flags |= EPDF_RENDER_WIDGETS;
       if (print) flags |= FPDF_PRINTING;
+      // A thumbnail is a preview: its JPEG 2000 images skip the exact edge,
+      // which costs several times the reduced decode.
+      if (viewport.kind === 'thumbnail') flags |= EPDF_RENDER_FAST_IMAGE_EDGES;
 
       const raster = await rasterizeAsync(this.runtime, {
         rect: target,

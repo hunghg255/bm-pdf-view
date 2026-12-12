@@ -1,5 +1,5 @@
 diff --git a/core/fpdfapi/page/cpdf_dib.cpp b/core/fpdfapi/page/cpdf_dib.cpp
-index d872ad6..cbf2d00 100644
+index d872ad6..eb30b17 100644
 --- a/core/fpdfapi/page/cpdf_dib.cpp
 +++ b/core/fpdfapi/page/cpdf_dib.cpp
 @@ -41,6 +41,7 @@
@@ -10,7 +10,7 @@ index d872ad6..cbf2d00 100644
  #include "core/fxcrt/fx_safe_types.h"
  #include "core/fxcrt/numerics/safe_conversions.h"
  #include "core/fxcrt/span_util.h"
-@@ -139,6 +140,147 @@ CJPX_Decoder::ColorSpaceOption ColorSpaceOptionFromColorSpace(
+@@ -139,8 +140,166 @@ CJPX_Decoder::ColorSpaceOption ColorSpaceOptionFromColorSpace(
    return CJPX_Decoder::ColorSpaceOption::kNormal;
  }
  
@@ -155,10 +155,29 @@ index d872ad6..cbf2d00 100644
 +  }
 +}
 +
++// bm-pdf-view: see CPDF_DIB::ScopedFastJpxEdges.
++bool g_fast_jpx_edges = false;
++
  }  // namespace
  
++CPDF_DIB::ScopedFastJpxEdges::ScopedFastJpxEdges(bool fast)
++    : previous_(g_fast_jpx_edges) {
++  g_fast_jpx_edges = fast;
++}
++
++CPDF_DIB::ScopedFastJpxEdges::~ScopedFastJpxEdges() {
++  g_fast_jpx_edges = previous_;
++}
++
++// static
++bool CPDF_DIB::FastJpxEdgesRequested() {
++  return g_fast_jpx_edges;
++}
++
  CPDF_DIB::CPDF_DIB(CPDF_Document* doc, RetainPtr<const CPDF_Stream> pStream)
-@@ -662,14 +804,71 @@ bool CPDF_DIB::CreateDCTDecoder(pdfium::span<const uint8_t> src_span,
+     : document_(doc), stream_(std::move(pStream)) {}
+ 
+@@ -662,14 +821,77 @@ bool CPDF_DIB::CreateDCTDecoder(pdfium::span<const uint8_t> src_span,
  
  RetainPtr<CFX_DIBitmap> CPDF_DIB::LoadJpxBitmap(
      uint8_t resolution_levels_to_skip) {
@@ -183,7 +202,9 @@ index d872ad6..cbf2d00 100644
 +  // the code-blocks under them): each zone pixel becomes the mean of the
 +  // source pixels it covers as PDFium draws it, so the edge matches a full
 +  // decode scaled down. Where that is not possible the image is decoded at
-+  // full resolution.
++  // full resolution. A render asking for fast image edges
++  // (EPDF_RENDER_FAST_IMAGE_EDGES, thumbnails) takes the reduced level as it
++  // is, whole: HasFastJpxEdges() then keeps it from exact renders.
 +  const pdfium::span<const uint8_t> src_span = stream_acc_->GetSpan();
 +  const CJPX_Decoder::ColorSpaceOption option =
 +      ColorSpaceOptionFromColorSpace(color_space_.Get());
@@ -207,9 +228,13 @@ index d872ad6..cbf2d00 100644
  
 +  // The reduced size OpenJPEG decodes, ceil(x1 / 2^levels) - ceil(x0 /
 +  // 2^levels) on the reference grid.
++  const bool fast_edges =
++      resolution_levels_to_skip > 0 && FastJpxEdgesRequested();
++  fast_jpx_edges_ = fast_edges;
++  const bool exact_edges = resolution_levels_to_skip > 0 && !fast_edges;
 +  int reduced_width = 0;
 +  int reduced_height = 0;
-+  if (resolution_levels_to_skip > 0) {
++  if (exact_edges) {
 +    const CJPX_Decoder::ImageArea area = decoder->GetImageArea();
 +    const int64_t step = int64_t{1} << resolution_levels_to_skip;
 +    auto reduced = [step](uint32_t lo, uint32_t hi) {
@@ -234,11 +259,19 @@ index d872ad6..cbf2d00 100644
    SetWidth(GetWidth() >> resolution_levels_to_skip);
    SetHeight(GetHeight() >> resolution_levels_to_skip);
  
-@@ -682,6 +881,15 @@ RetainPtr<CFX_DIBitmap> CPDF_DIB::LoadJpxBitmap(
+@@ -682,6 +904,23 @@ RetainPtr<CFX_DIBitmap> CPDF_DIB::LoadJpxBitmap(
        static_cast<int>(image_info.height) < GetHeight()) {
      return nullptr;
    }
-+  if (resolution_levels_to_skip > 0) {
++  if (fast_edges) {
++    // The whole reduced image: openjpeg decodes ceil(size / 2^levels).
++    const int64_t step = int64_t{1} << resolution_levels_to_skip;
++    SetWidth(static_cast<int>(std::min<int64_t>(
++        image_info.width, (int64_t{full_width} + step - 1) / step)));
++    SetHeight(static_cast<int>(std::min<int64_t>(
++        image_info.height, (int64_t{full_height} + step - 1) / step)));
++  }
++  if (exact_edges) {
 +    if (static_cast<int>(image_info.width) != reduced_width ||
 +        static_cast<int>(image_info.height) != reduced_height) {
 +      return decode_at_full_resolution();
@@ -250,19 +283,19 @@ index d872ad6..cbf2d00 100644
  
    auto maybe_conversion =
        JpxDecodeConversion::Create(image_info, color_space_.Get());
-@@ -690,6 +898,11 @@ RetainPtr<CFX_DIBitmap> CPDF_DIB::LoadJpxBitmap(
+@@ -690,6 +929,11 @@ RetainPtr<CFX_DIBitmap> CPDF_DIB::LoadJpxBitmap(
    }
  
    const auto& conversion = maybe_conversion.value();
 +  // An alpha channel folded into the colours (and kept aside for
 +  // /SMaskInData) is not averaged here.
-+  if (resolution_levels_to_skip > 0 && conversion.convert_argb_to_rgb()) {
++  if (exact_edges && conversion.convert_argb_to_rgb()) {
 +    return decode_at_full_resolution();
 +  }
    if (conversion.override_colorspace().has_value()) {
      color_space_ = conversion.override_colorspace().value();
    }
-@@ -705,6 +918,7 @@ RetainPtr<CFX_DIBitmap> CPDF_DIB::LoadJpxBitmap(
+@@ -705,6 +949,7 @@ RetainPtr<CFX_DIBitmap> CPDF_DIB::LoadJpxBitmap(
      DCHECK_NE(0u, components_);
    }
  
@@ -270,11 +303,11 @@ index d872ad6..cbf2d00 100644
    image_info.width = conversion.width();
  
    auto result_bitmap = pdfium::MakeRetain<CFX_DIBitmap>();
-@@ -720,6 +934,43 @@ RetainPtr<CFX_DIBitmap> CPDF_DIB::LoadJpxBitmap(
+@@ -720,6 +965,43 @@ RetainPtr<CFX_DIBitmap> CPDF_DIB::LoadJpxBitmap(
      return nullptr;
    }
  
-+  if (resolution_levels_to_skip > 0) {
++  if (exact_edges) {
 +    // Bytes per pixel as CJPX_Decoder::Decode() lays them out.
 +    const int bpp = (components_ == 3 && image_info.channels == 4)
 +                        ? 4
@@ -314,6 +347,168 @@ index d872ad6..cbf2d00 100644
    if (conversion.convert_argb_to_rgb()) {
      result_bitmap = ConvertArgbJpxBitmapToRgb(result_bitmap, image_info.width,
                                                image_info.height);
+diff --git a/core/fpdfapi/page/cpdf_dib.h b/core/fpdfapi/page/cpdf_dib.h
+index bb33475..d3b1d6e 100644
+--- a/core/fpdfapi/page/cpdf_dib.h
++++ b/core/fpdfapi/page/cpdf_dib.h
+@@ -71,6 +71,23 @@ class CPDF_DIB final : public CFX_DIBBase {
+     return resolution_levels_to_skip_;
+   }
+ 
++  // bm-pdf-view: while one of these is alive with `fast` set, a JPX image
++  // decoded at a reduced resolution level skips the exact edge (see
++  // LoadJpxBitmap()). Renders with EPDF_RENDER_FAST_IMAGE_EDGES hold one
++  // around their image loads. The runtime is single-threaded.
++  class ScopedFastJpxEdges {
++   public:
++    explicit ScopedFastJpxEdges(bool fast);
++    ~ScopedFastJpxEdges();
++
++   private:
++    const bool previous_;
++  };
++  static bool FastJpxEdgesRequested();
++  // Whether this DIB holds such a fast decode: one that a render asking for
++  // exact edges must not reuse.
++  bool HasFastJpxEdges() const { return fast_jpx_edges_; }
++
+   bool Load();
+   LoadState StartLoadDIBBase(bool bHasMask,
+                              const CPDF_Dictionary* pFormResources,
+@@ -146,6 +163,8 @@ class CPDF_DIB final : public CFX_DIBBase {
+   LoadState status_ = LoadState::kFail;
+   // EmbedPDF(decoded-image-store): see resolution_levels_to_skip().
+   uint8_t resolution_levels_to_skip_ = 0;
++  // bm-pdf-view: see HasFastJpxEdges().
++  bool fast_jpx_edges_ = false;
+   bool load_mask_ = false;
+   bool default_decode_ = true;
+   bool image_mask_ = false;
+diff --git a/core/fpdfapi/page/cpdf_imageloader.cpp b/core/fpdfapi/page/cpdf_imageloader.cpp
+index 067c00a..16836f9 100644
+--- a/core/fpdfapi/page/cpdf_imageloader.cpp
++++ b/core/fpdfapi/page/cpdf_imageloader.cpp
+@@ -26,7 +26,10 @@ bool CPDF_ImageLoader::Start(const CPDF_ImageObject* pImage,
+                              const CPDF_Dictionary* pPageResource,
+                              CPDF_ColorSpace::Family eFamily,
+                              bool bLoadMask,
+-                             const CFX_Size& max_size_required) {
++                             const CFX_Size& max_size_required,
++                             bool fast_image_edges) {
++  fast_image_edges_ = fast_image_edges;
++  CPDF_DIB::ScopedFastJpxEdges fast_scope(fast_image_edges_);
+   // EmbedPDF(bug-fix): the page image cache refuses an image of another
+   // document, and Finish() then read the cache's current entry: null (a crash)
+   // or the previous image's (nothing drawn). Such an image loads uncached.
+@@ -50,6 +53,7 @@ bool CPDF_ImageLoader::Start(const CPDF_ImageObject* pImage,
+ }
+ 
+ bool CPDF_ImageLoader::Continue(PauseIndicatorIface* pPause) {
++  CPDF_DIB::ScopedFastJpxEdges fast_scope(fast_image_edges_);
+   bool should_continue = cache_ ? cache_->Continue(pPause)
+                                 : image_object_->GetImage()->Continue(pPause);
+   if (!should_continue) {
+diff --git a/core/fpdfapi/page/cpdf_imageloader.h b/core/fpdfapi/page/cpdf_imageloader.h
+index bd49c3a..a9bc1dc 100644
+--- a/core/fpdfapi/page/cpdf_imageloader.h
++++ b/core/fpdfapi/page/cpdf_imageloader.h
+@@ -29,7 +29,8 @@ class CPDF_ImageLoader {
+              const CPDF_Dictionary* pPageResource,
+              CPDF_ColorSpace::Family eFamily,
+              bool bLoadMask,
+-             const CFX_Size& max_size_required);
++             const CFX_Size& max_size_required,
++             bool fast_image_edges = false);
+   bool Continue(PauseIndicatorIface* pPause);
+ 
+   RetainPtr<CFX_DIBBase> TranslateImage(
+@@ -44,6 +45,9 @@ class CPDF_ImageLoader {
+ 
+   uint32_t matte_color_ = 0;
+   bool cached_ = false;
++  // bm-pdf-view: EPDF_RENDER_FAST_IMAGE_EDGES, in force while this loader
++  // decodes.
++  bool fast_image_edges_ = false;
+   RetainPtr<CFX_DIBBase> bitmap_;
+   RetainPtr<CFX_DIBBase> mask_;
+   UnownedPtr<CPDF_PageImageCache> cache_;
+diff --git a/core/fpdfapi/page/cpdf_pageimagecache.cpp b/core/fpdfapi/page/cpdf_pageimagecache.cpp
+index ca97a1a..efc65d4 100644
+--- a/core/fpdfapi/page/cpdf_pageimagecache.cpp
++++ b/core/fpdfapi/page/cpdf_pageimagecache.cpp
+@@ -281,7 +281,9 @@ CPDF_DIB::LoadState CPDF_PageImageCache::Entry::StartGetCachedBitmap(
+     CPDF_ColorSpace::Family eFamily,
+     bool bLoadMask,
+     const CFX_Size& max_size_required) {
+-  if (cached_bitmap_ && IsCacheValid(max_size_required)) {
++  // bm-pdf-view: a fast JPX decode serves fast renders only.
++  if (cached_bitmap_ && IsCacheValid(max_size_required) &&
++      (!cached_fast_jpx_edges_ || CPDF_DIB::FastJpxEdgesRequested())) {
+     cur_bitmap_ = cached_bitmap_;
+     cur_mask_ = cached_mask_;
+     return CPDF_DIB::LoadState::kSuccess;
+@@ -309,6 +311,7 @@ CPDF_DIB::LoadState CPDF_PageImageCache::Entry::StartGetCachedBitmap(
+       time_count_ = pPageImageCache->GetTimeCount();
+       cached_bitmap_ = std::move(decoded->bitmap);
+       cached_mask_ = std::move(decoded->mask);
++      cached_fast_jpx_edges_ = false;
+       cur_bitmap_ = cached_bitmap_;
+       cur_mask_ = cached_mask_;
+       CalcSize();
+@@ -364,6 +367,12 @@ void CPDF_PageImageCache::Entry::ContinueGetCachedBitmap(
+ 
+   std::optional<CPDF_DecodedImageStore::Key> store_key =
+       std::exchange(store_key_, std::nullopt);
++  // bm-pdf-view: a fast JPX decode stays out of the store, which serves exact
++  // renders too.
++  cached_fast_jpx_edges_ = dib->HasFastJpxEdges();
++  if (cached_fast_jpx_edges_) {
++    store_key.reset();
++  }
+   std::optional<uint8_t> levels_skipped;
+   if (dib->SkipsResolutionLevels()) {
+     levels_skipped = dib->resolution_levels_to_skip();
+diff --git a/core/fpdfapi/page/cpdf_pageimagecache.h b/core/fpdfapi/page/cpdf_pageimagecache.h
+index 9da8a0f..3b3e78d 100644
+--- a/core/fpdfapi/page/cpdf_pageimagecache.h
++++ b/core/fpdfapi/page/cpdf_pageimagecache.h
+@@ -95,6 +95,9 @@ class CPDF_PageImageCache {
+     RetainPtr<CFX_DIBBase> cached_bitmap_;
+     RetainPtr<CFX_DIBBase> cached_mask_;
+     bool cached_set_max_size_required_ = false;
++    // bm-pdf-view: `cached_bitmap_` is a fast JPX decode
++    // (CPDF_DIB::HasFastJpxEdges()), which only fast renders may reuse.
++    bool cached_fast_jpx_edges_ = false;
+     // EmbedPDF(decoded-image-store): where the decode in progress goes in the
+     // decoded image store, and the resolution levels its request skips.
+     std::optional<CPDF_DecodedImageStore::Key> store_key_;
+diff --git a/core/fpdfapi/render/cpdf_imagerenderer.cpp b/core/fpdfapi/render/cpdf_imagerenderer.cpp
+index aa291f0..af89291 100644
+--- a/core/fpdfapi/render/cpdf_imagerenderer.cpp
++++ b/core/fpdfapi/render/cpdf_imagerenderer.cpp
+@@ -75,7 +75,8 @@ bool CPDF_ImageRenderer::StartLoadDIBBase() {
+           render_status_->GetFormResource(), render_status_->GetPageResource(),
+           render_status_->GetGroupFamily(), render_status_->GetLoadMask(),
+           {render_status_->GetRenderDevice()->GetWidth(),
+-           render_status_->GetRenderDevice()->GetHeight()})) {
++           render_status_->GetRenderDevice()->GetHeight()},
++          GetRenderOptions().GetOptions().bFastImageEdges)) {
+     return false;
+   }
+   mode_ = Mode::kDefault;
+diff --git a/core/fpdfapi/render/cpdf_renderoptions.h b/core/fpdfapi/render/cpdf_renderoptions.h
+index 176ae4b..7271e39 100644
+--- a/core/fpdfapi/render/cpdf_renderoptions.h
++++ b/core/fpdfapi/render/cpdf_renderoptions.h
+@@ -35,6 +35,8 @@ class CPDF_RenderOptions {
+     bool bNoImageSmooth = false;
+     bool bLimitedImageCache = false;
+     bool bConvertFillToStroke = false;
++    // bm-pdf-view: EPDF_RENDER_FAST_IMAGE_EDGES.
++    bool bFastImageEdges = false;
+   };
+ 
+   struct ColorScheme {
 diff --git a/core/fxcodec/jpx/cjpx_decoder.cpp b/core/fxcodec/jpx/cjpx_decoder.cpp
 index 9dbe984..1fd7af8 100644
 --- a/core/fxcodec/jpx/cjpx_decoder.cpp
@@ -378,3 +573,35 @@ index ea2bfd8..89a7159 100644
    bool StartDecode();
  
    // `swap_rgb` can only be set when an image's color space type contains at
+diff --git a/fpdfsdk/cpdfsdk_renderpage.cpp b/fpdfsdk/cpdfsdk_renderpage.cpp
+index fb8ba52..323e1c7 100644
+--- a/fpdfsdk/cpdfsdk_renderpage.cpp
++++ b/fpdfsdk/cpdfsdk_renderpage.cpp
+@@ -46,6 +46,7 @@ void RenderPageImpl(CPDF_PageRenderContext* context,
+   options.bNoTextSmooth = !!(flags & FPDF_RENDER_NO_SMOOTHTEXT);
+   options.bNoImageSmooth = !!(flags & FPDF_RENDER_NO_SMOOTHIMAGE);
+   options.bNoPathSmooth = !!(flags & FPDF_RENDER_NO_SMOOTHPATH);
++  options.bFastImageEdges = !!(flags & EPDF_RENDER_FAST_IMAGE_EDGES);
+ 
+   // Grayscale output
+   if (flags & FPDF_GRAYSCALE) {
+diff --git a/public/epdf_view.h b/public/epdf_view.h
+index e55fa1c..5924050 100644
+--- a/public/epdf_view.h
++++ b/public/epdf_view.h
+@@ -303,6 +303,15 @@ EPDF_LoadPageNormalized(FPDF_DOCUMENT document,
+ // this flag widgets are left out, as upstream does.
+ #define EPDF_RENDER_WIDGETS 0x8000
+ 
++// bm-pdf-view extension.
++// Decode JPEG 2000 images drawn at a reduced resolution the fast way: the
++// reduced level as it is, without redoing its edges from full-resolution
++// decodes. Their outermost pixels may then differ from a full decode scaled
++// down (a frame on the image edge too dark or too light). For thumbnails.
++// Without this flag those edges are exact. A fast decode is never reused by a
++// render without the flag.
++#define EPDF_RENDER_FAST_IMAGE_EDGES 0x10000
++
+ // Experimental EmbedPDF Extension API.
+ // Renders the appearance stream of a single annotation to a bitmap.
+ //
