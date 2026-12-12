@@ -56,7 +56,12 @@ export interface PoolTransportOptions {
    * `ArrayBuffer` copy in Node, where there is no `FileReaderSync`).
    */
   shareBytes?: (bytes: ArrayBuffer) => Blob | ArrayBuffer | SharedArrayBuffer;
-  /** Documents smaller than this are not shared with the readers (default 0: every one). */
+  /**
+   * Documents smaller than this are not shared with the readers, and no
+   * reader starts for them: a small document renders fast on one worker, and
+   * a reader costs another wasm instance (download, compile, memory).
+   * Default 4 MB.
+   */
   minBytes?: number;
   /**
    * Retire a reader that has had no job for this long (ms), giving its wasm
@@ -67,6 +72,7 @@ export interface PoolTransportOptions {
 }
 
 const DEFAULT_IDLE_MS = 15_000;
+const DEFAULT_MIN_BYTES = 4 * 1024 * 1024;
 
 /** A shared document, as the pool tracks it. */
 interface PooledDoc {
@@ -275,7 +281,7 @@ export class PoolTransport implements Transport {
   private noteOpen(request: Extract<WorkerRequest, { kind: 'open.fatMem' }>): void {
     if (this.options.readers <= 0) return;
     const bytes = request.bytes;
-    if (bytes.byteLength < (this.options.minBytes ?? 0)) return;
+    if (bytes.byteLength < (this.options.minBytes ?? DEFAULT_MIN_BYTES)) return;
     let source: PooledDoc['source'];
     try {
       source = (this.options.shareBytes ?? shareBytes)(bytes);

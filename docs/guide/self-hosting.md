@@ -4,7 +4,7 @@ The engine has three files besides your JavaScript:
 
 | File | Size | What it is |
 | :-- | :-- | :-- |
-| `embedpdf.wasm` | ~6 MB | PDFium compiled to WebAssembly |
+| `embedpdf.wasm` | ~8.4 MB (3.4 MB gzip) | PDFium compiled to WebAssembly |
 | `embedpdf-worker.js` | small | The engine's Web Worker |
 | `encoder-worker.js` | small | The image-encoder worker pool (thumbnails, image export) |
 

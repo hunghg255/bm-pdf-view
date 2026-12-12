@@ -5,8 +5,10 @@
  *   pnpm bench                       # all scenarios, 5 runs each
  *   pnpm bench -- --runs 9 --only render-all,search
  *
- * Both engines run the same PDFium wasm (in this thread, InlineTransport), so
- * this isolates the JS engine layer. Each run builds a fresh engine; runs of
+ * Each engine runs PDFium in this thread (InlineTransport) with its own
+ * runtime package: upstream the stock 3.6.0 wasm, ours the optimized build
+ * from native/pdfium. So this measures the engine layer and the wasm
+ * together (no workers, no viewer). Each run builds a fresh engine; runs of
  * the two implementations alternate, so machine load hits both alike. The
  * table reports the median (and min) of the runs.
  *

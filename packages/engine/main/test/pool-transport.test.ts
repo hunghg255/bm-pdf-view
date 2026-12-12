@@ -73,6 +73,7 @@ async function pooled(
     failReader?: boolean;
     share?: (bytes: ArrayBuffer) => Blob | ArrayBuffer;
     idleMs?: number;
+    minBytes?: number;
   } = {},
 ) {
   const primary = new Recording(new InlineTransport(await createPdfRuntime({ prefer: 'wasm' })));
@@ -81,6 +82,7 @@ async function pooled(
     readers,
     depth: 2,
     shareBytes: options.share ?? ((bytes) => bytes.slice(0)),
+    minBytes: options.minBytes ?? 0,
     ...(options.idleMs !== undefined ? { idleMs: options.idleMs } : {}),
     spawnReader: async () => {
       if (options.failReader) throw new Error('no worker');
@@ -217,6 +219,19 @@ describe('the PDFium worker pool', () => {
     expect(spawned[1]!.renders()).toBe(1);
     expect(new Uint8Array(meanwhile.data)).toEqual(new Uint8Array(first.data));
     expect(new Uint8Array(again.data)).toEqual(new Uint8Array(first.data));
+    await engine.destroy();
+  });
+
+  test('a small document starts no reader: it renders on the primary alone', async () => {
+    const bytes = new Uint8Array(await fixture('two_page_sigfield.pdf'));
+    const { engine, pool, primary, spawned } = await pooled(2, { minBytes: bytes.byteLength + 1 });
+    const doc = await engine.open({ kind: 'bytes', id: 'small', bytes: bytes.slice() });
+    const pages = (await doc.pages.list()).pages;
+    await doc.page(pages[0]!.ref).render.raw({ viewport });
+    expect(spawned).toHaveLength(0);
+    expect(pool.liveReaders()).toBe(0);
+    expect(pool.capacity()).toBe(2);
+    expect(primary.renders()).toBe(1);
     await engine.destroy();
   });
 

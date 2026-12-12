@@ -7,7 +7,9 @@ bm-pdf-view được xây để mượt với tài liệu hàng nghìn trang —
 - **Trang ảo hoá.** Stage bố trí mọi trang chỉ từ kích thước và chỉ mount các trang trong (và quanh) khung nhìn. Tài liệu 5.000 trang tốn DOM như tài liệu 5 trang.
 - **Hai lớp ảnh.** Mỗi trang có trước một ảnh toàn trang nhỏ (nền hiện ngay, mặc định rộng tối đa 640 px thiết bị), rồi các **ô (tile)** sắc nét (512 px) cho phần đang thấy khi bạn zoom. Chi phí ô trên mỗi màn hình không đổi ở mọi mức zoom.
 - **Vẽ trước.** Ảnh của các trang ngay sau mép khung nhìn, theo hướng cuộn, được yêu cầu trước và huỷ khi ra khỏi cửa sổ — nên cuộn nhanh không xếp hàng việc cho những trang bạn đã bỏ qua.
-- **Ngoài luồng chính.** PDFium vẽ trong worker; số việc đang chạy có giới hạn, nên tài liệu dài không làm ngập worker.
+- **Ngoài luồng chính.** PDFium vẽ trong worker; số việc đang chạy có giới hạn, nên tài liệu dài không làm ngập worker. Ảnh trang đến dưới dạng `ImageBitmap` tạo trong worker và được vẽ lên `<canvas>`: luồng chính không phải giải mã gì.
+- **Nhiều worker vẽ.** Khi còn lõi CPU rảnh, các worker PDFium phụ vẽ trang của tài liệu chưa bị sửa, dùng chung dữ liệu tệp (một bản, không phải mỗi worker một bản). Lần sửa đầu tiên đưa mọi việc về worker chính. Worker rảnh 15 giây sẽ dừng để trả lại bộ nhớ.
+- **Zoom nhẹ.** Trong lúc zoom, ảnh đang hiện được kéo giãn; trang chỉ xin ảnh sắc nét khi mức zoom đứng yên 150 ms. Trang mới hiện ra mà chưa có ảnh sẽ tạm hiện một ảnh đã giữ ở kích thước khác trong lúc chờ ảnh của nó.
 - **Bộ nhớ có giới hạn.** Bộ nhớ đệm ảnh và bố cục văn bản theo LRU, và lượt vẽ bị huỷ sẽ giải phóng điểm ảnh.
 
 ## Mẹo
@@ -29,16 +31,24 @@ export const plugins = [
   renderPlugin({
     fullPage: { maxWidth: 640 }, // the backdrop picture's pixel budget
     tiles: { size: 512 }, // tile edge in device px; `tiles: false` turns tiles off
-    format: 'bmp', // fastest local encoding: no compression, no encoder round trip
+    format: 'bitmap', // the default in the full viewer: decoded in the worker, nothing to decode on the page
   }),
 ];
+```
+
+**Chọn số worker vẽ.** `localEngine({ renderWorkers })` đặt số worker PDFium (tính cả worker chính). Mặc định là `hardwareConcurrency - 2`, từ 1 đến 3, và thấp hơn khi `navigator.deviceMemory` báo 4 GB trở xuống. Mỗi worker có heap WebAssembly riêng, có thể lên vài trăm MB với tệp scan lớn. Truyền `1` cho thiết bị ít bộ nhớ.
+
+```ts
+import { localEngine } from 'bm-pdf-view/engine';
+
+const engine = localEngine({ renderWorkers: 1 }); // one worker: least memory
 ```
 
 **Chỉ thêm plugin bạn dùng.** Mỗi plugin giữ trạng thái theo tài liệu và một số đọc toàn bộ tài liệu khi mở (biểu mẫu, chú thích, mục lục). Trình xem chỉ đọc cho tệp scan chỉ cần `stagePlugin()` và `renderPlugin()`.
 
 **Tìm kiếm khi cần.** Tìm kiếm đọc văn bản mọi trang; nó chỉ chạy khi có người tìm, và truy vấn mới huỷ truy vấn cũ.
 
-**Tự host và cache wasm.** `embedpdf.wasm` khoảng 6 MB; phục vụ nó với header cache dài hạn và nén (nén rất tốt). Xem [Tự host](/vi/guide/self-hosting).
+**Tự host và cache wasm.** `embedpdf.wasm` khoảng 8,4 MB (3,4 MB khi nén gzip); phục vụ nó với header cache dài hạn và nén (nén rất tốt). Xem [Tự host](/vi/guide/self-hosting).
 
 **Khởi động sớm.** `engine.warmup()` khởi động worker và biên dịch PDFium trước khi tài liệu đầu tiên mở, ví dụ khi người dùng rê chuột lên nút "Xem".
 

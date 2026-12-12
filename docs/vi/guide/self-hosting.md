@@ -4,7 +4,7 @@ Ngoài JavaScript của bạn, engine có ba tệp:
 
 | Tệp | Kích thước | Là gì |
 | :-- | :-- | :-- |
-| `embedpdf.wasm` | ~6 MB | PDFium biên dịch sang WebAssembly |
+| `embedpdf.wasm` | ~8,4 MB (3,4 MB gzip) | PDFium biên dịch sang WebAssembly |
 | `embedpdf-worker.js` | nhỏ | Web Worker của engine |
 | `encoder-worker.js` | nhỏ | Nhóm worker mã hoá ảnh (ảnh thu nhỏ, xuất ảnh) |
 
