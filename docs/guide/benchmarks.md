@@ -121,29 +121,76 @@ UPSTREAM_ROOT=/path/to/embedpdf pnpm bench -- --runs 3
 
 | App | Entry chunk | All emitted JavaScript |
 | :-- | :-- | :-- |
-| Engine only (`localEngine`) | 157 / 38 / 33 | 3625 / 1253 / 1086 |
-| Minimal viewer (engine, core, render, stage) | 296 / 85 / 74 | 3755 / 1297 / 1124 |
-| Viewer with search, selection, annotations and forms | 761 / 236 / 197 | 4198 / 1442 / 1242 |
-| Every entry point (`import *` of all of them) | 10042 / 4870 / 4190 | 20064 / 10415 / 9449 |
+| Engine only (`localEngine`) | 159 / 38 / 34 | 3629 / 1255 / 1088 |
+| Minimal viewer (engine, core, render, stage) | 298 / 85 / 75 | 3759 / 1298 / 1125 |
+| Viewer with search, selection, annotations and forms | 763 / 237 / 198 | 4202 / 1443 / 1243 |
+| Every entry point (`import *` of all of them) | 10050 / 4875 / 4195 | 20078 / 10423 / 9457 |
 
 The package is tree-shakeable (`sideEffects: false`): an app pays only for what it imports. "All emitted JavaScript" includes chunks that load only on demand.
 
-What the browser downloads to show page 1 (engine-only app, an 8-page PDF; page 1 was on screen 513 ms after navigation):
+What the browser downloads to show page 1 (engine-only app, an 8-page PDF):
 
 | Download | Raw / gzip / brotli (KB) |
 | :-- | :-- |
-| `embedpdf.wasm` | 8239 / 3349 / 2511 |
-| `embedpdf-worker.js` | 869 / 238 / 195 |
-| Arabic and Hebrew fallback fonts (4 files) | 415 / 210 / 186 |
-| App entry chunk | 157 / 38 / 33 |
-| Small chunks | 12 / 5 / 4 |
-| **Total** | **9691 / 3839 / 2930** |
+| `embedpdf.wasm` | 8244 / 3352 / 2513 |
+| `embedpdf-worker.js` | 870 / 238 / 195 |
+| App entry chunk | 159 / 38 / 34 |
+| Small chunks | 11 / 4 / 4 |
+| **Total** | **9283 / 3633 / 2745** |
 
-The fallback fonts load in parallel with the WebAssembly; `localEngine({ defaultFallbackFonts: false })` leaves them out if your documents never need Hebrew or Arabic. Serve `embedpdf.wasm` compressed (brotli: 2.5 MB) with long-lived cache headers.
+The Hebrew and Arabic fallback fonts (415 / 210 / 186 KB) are no longer downloaded unless you turn them on with `localEngine({ defaultFallbackFonts: true })`; 0.2.0 and earlier loaded them at every boot. The dist also holds two more copies of the worker code (`embedpdf-worker.source`, `inline-transport`), the fallbacks for a worker on another origin and for a browser context without `Worker`; they are never downloaded otherwise. Serve `embedpdf.wasm` compressed (brotli: 2.5 MB) with long-lived cache headers.
 
 ```sh
 pnpm build
 node bench/size/size.mjs     # --pkg <dir> to measure an unpacked npm tarball
+```
+
+## Compared with pdf.js
+
+`bench/coldstart/coldstart.mjs` measures the time from navigation to page 1's pixels on screen for four apps built with Vite (production) and served over HTTP with brotli: **pdf.js** (`pdfjs-dist` 6.5, `getDocument` + one canvas, its standard worker), the **pdf.js viewer** (its `PDFViewer` component), bm-pdf-view's **engine** alone (`localEngine()`, page 1 as a bitmap on a canvas) and bm-pdf-view's **full viewer** (the registry's `pdf-viewer`). Each run uses a new browser profile: a **first visit** with nothing cached, then a **repeat visit** in a new tab (HTTP cache and V8's code cache warm; the PDF itself is never cached). The throttled links share their bandwidth among all requests and add 2 ms of round-trip time. Median of 3 runs, apps interleaved. `sample.pdf` is an 8-page, 862 KB document with a form; `report-500.pdf` is 500 pages, 13 MB.
+
+Milliseconds to page 1, first visit / repeat visit:
+
+| Network | Document | pdf.js | pdf.js viewer | bm-pdf-view engine | bm-pdf-view viewer |
+| :-- | :-- | --: | --: | --: | --: |
+| localhost | sample.pdf | 223 / 168 | 259 / 227 | 319 / 233 | 565 / 477 |
+| localhost | report-500.pdf | 175 / 177 | 259 / 250 | 342 / 292 | 541 / 463 |
+| 100 Mbit/s | sample.pdf | 315 / 243 | 292 / 295 | 597 / 329 | 880 / 568 |
+| 100 Mbit/s | report-500.pdf | 207 / 157 | 316 / 266 | 1704 / 1467 | 1866 / 1535 |
+| 20 Mbit/s | sample.pdf | 711 / 529 | 777 / 562 | 1715 / 579 | 2113 / 713 |
+| 20 Mbit/s | report-500.pdf | 416 / 254 | 492 / 318 | 6749 / 5633 | 7007 / 5747 |
+
+What a first visit downloads besides the PDF (brotli): pdf.js about 410 KB, bm-pdf-view's engine about 2,740 KB, of which `embedpdf.wasm` is 2,513 KB.
+
+**pdf.js starts faster, and much faster on large documents over a network.** It is a smaller download, and it loads PDFs with HTTP range requests: on `report-500.pdf` it fetched about 4.6 MB of the 13 MB before showing page 1. bm-pdf-view downloads the whole file before opening it, so a large document over a slow link is bounded by the download (13 MB at 20 Mbit/s is over 5 s). On a repeat visit bm-pdf-view's boot shrinks to 115-155 ms (the wasm comes from the HTTP cache and its machine code from V8's code cache); on the small document the engine is then 50-90 ms behind pdf.js.
+
+**Boot the engine once per session.** A document opened on an engine that is already running pays no boot. Second document opened in the same page (ms from the open to page 1, localhost):
+
+| Document | pdf.js | pdf.js viewer | bm-pdf-view engine | bm-pdf-view viewer |
+| :-- | --: | --: | --: | --: |
+| sample.pdf | 141 | 155 | 54 | 178 |
+| report-500.pdf | 125 | 146 | 105 | 161 |
+
+The viewer here remounts on the app's shared engine; see [Start the engine early](./performance#start-early).
+
+Where the engine's first visit goes (localhost, `sample.pdf`, ms after navigation): the boot starts at 36 and the worker script and the wasm download in parallel (until about 145), compile finishes 22 ms after the download, instantiation takes 13 ms and PDFium's start 22 ms; the engine is up at 197, the document is open at 238 and page 1 is on screen at 315. At 20 Mbit/s the wasm download alone is 1.1 s. The full viewer starts the boot about 55 ms later (its larger script runs first), and needs about 250 ms from the engine being up to page 1, against 120 ms for the engine app: mounting the viewer and the per-document reads (forms, fonts) it does before its first page picture.
+
+**Where bm-pdf-view wins: scrolling large documents.** The two scroll phases of the viewer test above (`--quick`), the pdf.js viewer against bm-pdf-view's viewer, documents served from localhost:
+
+| Document | Viewer | Time to page 1 | Fast scroll fps | Frame p95 | Frames over 16.7 ms | Peak RSS |
+| :-- | :-- | --: | --: | --: | --: | --: |
+| report-500.pdf | pdf.js viewer | 265 ms | 48.4 | 33.4 ms | 21.2% | 1436 MB |
+| report-500.pdf | bm-pdf-view | 525 ms | 60.0 | 16.7 ms | 0.0% | 1520 MB |
+| scans-1000.pdf | pdf.js viewer | 1295 ms | 51.6 | 33.4 ms | 16.3% | 2127 MB |
+| scans-1000.pdf | bm-pdf-view | 1621 ms | 60.0 | 16.7 ms | 0.0% | 2011 MB |
+
+In fast scrolling pdf.js dropped about one frame in five; bm-pdf-view, which renders in workers and hands finished bitmaps to the page, kept the display rate. Neither showed blank pages in view at these speeds (sampled every frame; pdf.js counts as painted once its canvas is shown, which can be a partial render). The pdf.js viewer here has default settings and no zoom gesture of its own, so the zoom phases are not compared.
+
+```sh
+pnpm build
+node bench/coldstart/coldstart.mjs --runs 3 --rtt 2,2     # sample.pdf and report-500.pdf; localhost, 100 and 20 Mbit/s
+node bench/coldstart/coldstart.mjs --runs 3 --query 'warmup&shared&again'   # boot at app start; second open
+node bench/browser/stress.mjs --impl pdfjs,ours --pdf report-500.pdf --quick
 ```
 
 ## Fixtures

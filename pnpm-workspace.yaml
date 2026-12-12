@@ -3,6 +3,7 @@ packages:
   - 'examples/*'
   - 'tooling/*'
   - 'docs'
+  - 'bench/coldstart'
   - '!**/dist/**'
   - '!**/node_modules/**'
 

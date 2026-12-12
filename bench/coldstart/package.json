@@ -1,0 +1,16 @@
+{
+  "name": "@bm-pdf-view/bench-coldstart",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Cold and repeat start benchmark: pdf.js vs bm-pdf-view in headless Chromium (see README.md). No build/test scripts: workspace runs skip it.",
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@vitejs/plugin-react": "catalog:",
+    "pdfjs-dist": "^6.5.438",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "tailwindcss": "^4.3.5",
+    "vite": "catalog:"
+  }
+}

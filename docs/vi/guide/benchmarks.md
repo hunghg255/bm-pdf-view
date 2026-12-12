@@ -121,29 +121,76 @@ UPSTREAM_ROOT=/path/to/embedpdf pnpm bench -- --runs 3
 
 | Ứng dụng | Chunk đầu vào | Toàn bộ JavaScript xuất ra |
 | :-- | :-- | :-- |
-| Chỉ engine (`localEngine`) | 157 / 38 / 33 | 3625 / 1253 / 1086 |
-| Trình xem tối thiểu (engine, core, render, stage) | 296 / 85 / 74 | 3755 / 1297 / 1124 |
-| Trình xem có tìm kiếm, chọn chữ, chú thích và biểu mẫu | 761 / 236 / 197 | 4198 / 1442 / 1242 |
-| Mọi điểm vào (`import *` tất cả) | 10042 / 4870 / 4190 | 20064 / 10415 / 9449 |
+| Chỉ engine (`localEngine`) | 159 / 38 / 34 | 3629 / 1255 / 1088 |
+| Trình xem tối thiểu (engine, core, render, stage) | 298 / 85 / 75 | 3759 / 1298 / 1125 |
+| Trình xem có tìm kiếm, chọn chữ, chú thích và biểu mẫu | 763 / 237 / 198 | 4202 / 1443 / 1243 |
+| Mọi điểm vào (`import *` tất cả) | 10050 / 4875 / 4195 | 20078 / 10423 / 9457 |
 
 Gói hỗ trợ tree-shaking (`sideEffects: false`): ứng dụng chỉ trả cho những gì nó import. "Toàn bộ JavaScript xuất ra" gồm cả các chunk chỉ tải khi cần.
 
-Những gì trình duyệt tải về để hiện trang 1 (ứng dụng chỉ engine, PDF 8 trang; trang 1 hiện sau 513 ms kể từ lúc điều hướng):
+Những gì trình duyệt tải về để hiện trang 1 (ứng dụng chỉ engine, PDF 8 trang):
 
 | Tệp tải về | Gốc / gzip / brotli (KB) |
 | :-- | :-- |
-| `embedpdf.wasm` | 8239 / 3349 / 2511 |
-| `embedpdf-worker.js` | 869 / 238 / 195 |
-| Phông dự phòng Ả Rập và Do Thái (4 tệp) | 415 / 210 / 186 |
-| Chunk đầu vào của ứng dụng | 157 / 38 / 33 |
-| Các chunk nhỏ | 12 / 5 / 4 |
-| **Tổng** | **9691 / 3839 / 2930** |
+| `embedpdf.wasm` | 8244 / 3352 / 2513 |
+| `embedpdf-worker.js` | 870 / 238 / 195 |
+| Chunk đầu vào của ứng dụng | 159 / 38 / 34 |
+| Các chunk nhỏ | 11 / 4 / 4 |
+| **Tổng** | **9283 / 3633 / 2745** |
 
-Phông dự phòng được tải song song với WebAssembly; `localEngine({ defaultFallbackFonts: false })` bỏ chúng nếu tài liệu của bạn không bao giờ cần chữ Do Thái hay Ả Rập. Phục vụ `embedpdf.wasm` có nén (brotli: 2,5 MB) và header cache dài hạn.
+Phông dự phòng Do Thái và Ả Rập (415 / 210 / 186 KB) không còn được tải trừ khi bạn bật bằng `localEngine({ defaultFallbackFonts: true })`; bản 0.2.0 trở về trước tải chúng mỗi lần khởi động. Thư mục build còn chứa thêm hai bản mã worker (`embedpdf-worker.source`, `inline-transport`), là đường dự phòng cho worker ở origin khác và cho môi trường không có `Worker`; ngoài các trường hợp đó chúng không bao giờ được tải. Phục vụ `embedpdf.wasm` có nén (brotli: 2,5 MB) và header cache dài hạn.
 
 ```sh
 pnpm build
 node bench/size/size.mjs     # --pkg <dir> để đo một gói npm đã giải nén
+```
+
+## So sánh với pdf.js
+
+`bench/coldstart/coldstart.mjs` đo thời gian từ lúc điều hướng tới khi điểm ảnh của trang 1 hiện trên màn hình với bốn ứng dụng build bằng Vite (production) và phục vụ qua HTTP có nén brotli: **pdf.js** (`pdfjs-dist` 6.5, `getDocument` + một canvas, worker chuẩn của nó), **trình xem pdf.js** (component `PDFViewer`), **engine** của bm-pdf-view đứng riêng (`localEngine()`, trang 1 dạng bitmap trên canvas) và **trình xem đầy đủ** của bm-pdf-view (item `pdf-viewer` của registry). Mỗi lượt dùng một profile trình duyệt mới: **lần truy cập đầu** không có gì trong cache, rồi **lần truy cập lại** trong tab mới (HTTP cache và code cache của V8 đã có; bản thân PDF không bao giờ được cache). Các đường mạng giới hạn băng thông chia băng thông cho mọi request và thêm 2 ms thời gian khứ hồi. Trung vị của 3 lượt, các ứng dụng chạy xen kẽ. `sample.pdf` là tài liệu 8 trang, 862 KB, có biểu mẫu; `report-500.pdf` có 500 trang, 13 MB.
+
+Số mili giây tới trang 1, lần đầu / lần truy cập lại:
+
+| Mạng | Tài liệu | pdf.js | Trình xem pdf.js | Engine bm-pdf-view | Trình xem bm-pdf-view |
+| :-- | :-- | --: | --: | --: | --: |
+| localhost | sample.pdf | 223 / 168 | 259 / 227 | 319 / 233 | 565 / 477 |
+| localhost | report-500.pdf | 175 / 177 | 259 / 250 | 342 / 292 | 541 / 463 |
+| 100 Mbit/s | sample.pdf | 315 / 243 | 292 / 295 | 597 / 329 | 880 / 568 |
+| 100 Mbit/s | report-500.pdf | 207 / 157 | 316 / 266 | 1704 / 1467 | 1866 / 1535 |
+| 20 Mbit/s | sample.pdf | 711 / 529 | 777 / 562 | 1715 / 579 | 2113 / 713 |
+| 20 Mbit/s | report-500.pdf | 416 / 254 | 492 / 318 | 6749 / 5633 | 7007 / 5747 |
+
+Dung lượng lần truy cập đầu tải về ngoài PDF (brotli): pdf.js khoảng 410 KB, engine bm-pdf-view khoảng 2.740 KB, trong đó `embedpdf.wasm` là 2.513 KB.
+
+**pdf.js khởi động nhanh hơn, và nhanh hơn nhiều với tài liệu lớn qua mạng.** Nó tải ít hơn, và tải PDF bằng HTTP range request: với `report-500.pdf` nó chỉ tải khoảng 4,6 MB trong 13 MB trước khi hiện trang 1. bm-pdf-view tải cả tệp rồi mới mở, nên tài liệu lớn qua đường chậm bị giới hạn bởi thời gian tải (13 MB ở 20 Mbit/s là hơn 5 giây). Ở lần truy cập lại, việc khởi động của bm-pdf-view chỉ còn 115-155 ms (wasm lấy từ HTTP cache và mã máy lấy từ code cache của V8); với tài liệu nhỏ, engine khi đó chậm hơn pdf.js 50-90 ms.
+
+**Khởi động engine một lần mỗi phiên.** Tài liệu mở trên engine đã chạy sẵn không phải chờ khởi động. Tài liệu thứ hai mở trong cùng trang (ms từ lúc mở tới trang 1, localhost):
+
+| Tài liệu | pdf.js | Trình xem pdf.js | Engine bm-pdf-view | Trình xem bm-pdf-view |
+| :-- | --: | --: | --: | --: |
+| sample.pdf | 141 | 155 | 54 | 178 |
+| report-500.pdf | 125 | 146 | 105 | 161 |
+
+Trình xem ở đây mount lại trên engine dùng chung của ứng dụng; xem [Khởi động engine sớm](./performance#start-early).
+
+Lần truy cập đầu của engine tốn thời gian ở đâu (localhost, `sample.pdf`, ms sau khi điều hướng): khởi động bắt đầu ở 36, script worker và wasm tải song song (tới khoảng 145), biên dịch xong 22 ms sau khi tải, khởi tạo mất 13 ms và PDFium khởi chạy 22 ms; engine sẵn sàng ở 197, tài liệu mở xong ở 238 và trang 1 hiện ở 315. Ở 20 Mbit/s riêng việc tải wasm đã mất 1,1 giây. Trình xem đầy đủ bắt đầu khởi động muộn hơn khoảng 55 ms (script lớn hơn của nó chạy trước), và cần khoảng 250 ms từ lúc engine sẵn sàng tới trang 1, so với 120 ms của ứng dụng chỉ engine: mount trình xem và các lượt đọc theo tài liệu (biểu mẫu, font) nó làm trước ảnh trang đầu tiên.
+
+**Nơi bm-pdf-view thắng: cuộn tài liệu lớn.** Hai pha cuộn của bài thử trình xem ở trên (`--quick`), trình xem pdf.js so với trình xem bm-pdf-view, tài liệu phục vụ từ localhost:
+
+| Tài liệu | Trình xem | Tới trang 1 | Cuộn nhanh fps | Khung p95 | Khung trên 16,7 ms | RSS đỉnh |
+| :-- | :-- | --: | --: | --: | --: | --: |
+| report-500.pdf | trình xem pdf.js | 265 ms | 48,4 | 33,4 ms | 21,2% | 1436 MB |
+| report-500.pdf | bm-pdf-view | 525 ms | 60,0 | 16,7 ms | 0,0% | 1520 MB |
+| scans-1000.pdf | trình xem pdf.js | 1295 ms | 51,6 | 33,4 ms | 16,3% | 2127 MB |
+| scans-1000.pdf | bm-pdf-view | 1621 ms | 60,0 | 16,7 ms | 0,0% | 2011 MB |
+
+Khi cuộn nhanh, pdf.js rớt khoảng một khung trong năm; bm-pdf-view, vẽ trong worker và đưa bitmap đã xong cho trang, giữ được tốc độ màn hình. Không bên nào để trang trống trong khung nhìn ở các tốc độ này (lấy mẫu mỗi khung hình; pdf.js được tính là đã vẽ khi canvas của nó hiện, có thể là một lượt vẽ dở). Trình xem pdf.js ở đây dùng cấu hình mặc định và không có thao tác zoom riêng, nên các pha zoom không được so sánh.
+
+```sh
+pnpm build
+node bench/coldstart/coldstart.mjs --runs 3 --rtt 2,2     # sample.pdf và report-500.pdf; localhost, 100 và 20 Mbit/s
+node bench/coldstart/coldstart.mjs --runs 3 --query 'warmup&shared&again'   # khởi động khi ứng dụng bắt đầu; lần mở thứ hai
+node bench/browser/stress.mjs --impl pdfjs,ours --pdf report-500.pdf --quick
 ```
 
 ## Tài liệu thử

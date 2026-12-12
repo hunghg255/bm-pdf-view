@@ -298,7 +298,8 @@ Two kinds of waste remain; neither is fixed in this round:
   uses them for new text and for page fonts that are not embedded, while
   rendering, synchronously; loading them only when a document needs Hebrew or
   Arabic needs a native hook that asks for them, which is not built.
-  `localEngine({ defaultFallbackFonts: false })` leaves them out.
+  `localEngine({ defaultFallbackFonts: false })` leaves them out. (Since
+  then they are off by default; see "Cold start against pdf.js" below.)
 - **Each app's dist holds three copies of the ~870 KB worker code**
   (`embedpdf-worker`, `embedpdf-worker.source`, `inline-transport`). Only
   one is downloaded; the other two are the fallbacks for a worker on
@@ -306,6 +307,131 @@ Two kinds of waste remain; neither is fixed in this round:
   (PDFium in the page). They are dynamic imports, which bundlers always emit.
   Not removing them keeps those fallbacks zero-config; it costs disk space in
   the deploy, not downloads.
+
+## Cold start against pdf.js (`bench/coldstart/coldstart.mjs`)
+
+Measured on 2026-12-12, same machine. Page start to page 1's pixels on
+screen, production Vite builds served over HTTP with brotli (precompressed,
+q11) by `bench/coldstart/server.mjs`: hashed assets `immutable`, the PDF
+`no-store` with range support. Throttled networks are one shared link of that
+bandwidth for every request, plus 2 ms round trip. Each run of each case
+starts Chromium with a new profile: first visit (empty cache), then after 5 s
+a repeat visit in a new tab (HTTP cache and V8's wasm code cache warm).
+Median of 3 runs; the 36 cases are interleaved run by run.
+
+Apps (`bench/coldstart/apps/`): `pdfjs` = pdfjs-dist 6.5.438, `getDocument`
+and one canvas, its standard worker; `pdfjs-viewer` = its `PDFViewer`
+component (page-width); `engine` = `localEngine()`, the README pattern (fetch
+the PDF, open, render page 1 as a bitmap); `viewer` = the registry's
+`pdf-viewer`. `@base` = the same app against `main` before this round
+(a588832); the others are this round's build.
+
+`node bench/coldstart/coldstart.mjs --runs 3 --rtt 2,2 --base ../wt-cold-base`
+(with `--apps pdfjs,pdfjs-viewer,engine,engine@base,viewer,viewer@base`).
+ms, first visit / repeat visit, and KB on the wire for the first visit:
+
+| network | document | pdfjs | pdfjs-viewer | engine | engine@base | viewer | viewer@base |
+|---|---|--:|--:|--:|--:|--:|--:|
+| localhost | sample.pdf | 223 / 168 | 259 / 227 | 319 / 233 | 353 / 284 | 565 / 477 | 657 / 554 |
+| localhost | report-500.pdf | 175 / 177 | 259 / 250 | 342 / 292 | 397 / 358 | 541 / 463 | 610 / 525 |
+| 100 Mbit/s | sample.pdf | 315 / 243 | 292 / 295 | 597 / 329 | 719 / 389 | 880 / 568 | 908 / 574 |
+| 100 Mbit/s | report-500.pdf | 207 / 157 | 316 / 266 | 1704 / 1467 | 1809 / 1535 | 1866 / 1535 | 1808 / 1543 |
+| 20 Mbit/s | sample.pdf | 711 / 529 | 777 / 562 | 1715 / 579 | 1862 / 642 | 2113 / 713 | 2181 / 739 |
+| 20 Mbit/s | report-500.pdf | 416 / 254 | 492 / 318 | 6749 / 5633 | 6932 / 5668 | 7007 / 5747 | 7102 / 5735 |
+| KB, localhost | sample.pdf (862 KB) | 1273 | 1344 | 3604 | 3791 | 4011 | 4201 |
+| KB, 20 Mbit/s | report-500.pdf (13 MB) | 4679 | 4750 | 15715 | 15902 | 16092 | 16281 |
+
+Boot steps of `engine`, first visit, localhost, `sample.pdf` (the
+`bm-pdf-view:*` measures, ms after navigation, start + duration): PDF
+fetched @34; boot 36+161; worker script 43+105 and wasm download 43+101 in
+parallel; compile tail 141+22 (streaming: most of it overlaps the download);
+instantiate 163+13; runtime init 176+22; document open @238 (open ~40 ms);
+page 1 on screen @315 (render + transfer + paint ~77 ms). Repeat visit: boot
+29+136 (wasm download 65 ms from the HTTP cache, compile 34 ms with the code
+cache), page 1 @230. At 20 Mbit/s the first visit's wasm download is
+1130 ms of a 1189 ms boot. `viewer`: boot starts @92 (its script and React
+first), engine up @295, page 1 @549.
+
+What changed, and what it bought (engine app, localhost, `sample.pdf`):
+
+1. **Fallback fonts off by default** (`defaultFallbackFonts`): 187 KB less
+   on the wire (3791 -> 3604 KB). No time on localhost (they loaded in
+   parallel), some on slow links (they shared the bandwidth with the wasm).
+2. **The page compiles the wasm** (`WebAssembly.compileStreaming` on a
+   same-origin fetch, started with the worker) and posts the
+   `WebAssembly.Module` to the worker, so the download no longer waits for
+   the worker script to load and run. Falls back to the worker's own fetch
+   when the page cannot compile (CSP, CORS, no `compileStreaming`) or the
+   module cannot be posted.
+3. **No signature model for documents without a form**: opening a document
+   read its signatures (`EPDFSig_LoadModel`, every page's widgets and every
+   revision) before the first render, 30-47 ms on these documents. A
+   document with no AcroForm has no signature fields, so it is skipped.
+4. **Boot measures** (`bm-pdf-view:boot`, `worker-script`, `wasm-download`,
+   `wasm-compile`, `wasm-instantiate`, `runtime-init`) and
+   `LocalEngine.warmup()` / the registry's `preloadEngine()`, documented as
+   "boot once per session".
+
+Together: first visit 353 -> 319 ms, repeat 284 -> 233 ms (engine);
+viewer 657 -> 565 / 554 -> 477 ms on localhost. On throttled links the gain is
+the font bytes and the earlier wasm download (100 Mbit/s: 719 -> 597 ms).
+Large documents over a network are dominated by downloading the whole PDF;
+nothing here changes that.
+
+Booted engine, second document (`--query 'warmup&shared&again'`: the engine
+app boots at app start, the viewer uses the app's shared engine, then the
+document is opened again once page 1 shows; ms from that open to page 1,
+localhost; the PDF is fetched again, uncached):
+
+| document | pdfjs | pdfjs-viewer | engine | viewer |
+|---|--:|--:|--:|--:|
+| sample.pdf | 141 | 155 | 54 | 178 |
+| report-500.pdf | 125 | 146 | 105 | 161 |
+
+Warm-up at app start barely moves the first visit of these apps (engine
+319 -> 307 ms on localhost, 20 Mbit/s 1715 -> 1693 ms: the boot then shares the
+link with the PDF), because the boot already starts within ~40 ms of
+navigation there. It matters when the app does other work first, and for
+every document after the first.
+
+What did not help, or was not done:
+
+- **Rendering page 1 small first**: rendering it at 200 px instead of 800 px
+  saved about 10 ms (297 -> 285 ms); not worth a second render.
+- **wasm-opt**: `-Os` and `-Oz` on the shipped wasm save 0.2% and 0.8% of its
+  size (8441744 -> 8425358 / 8375815 bytes); not pursued.
+- **Range loading**: pdf.js shows page 1 of the 13 MB report after about
+  4.6 MB; bm-pdf-view downloads it all first. PDFium reads its file
+  synchronously, so range loading needs a blocking reader in the worker
+  (synchronous XHR or Atomics.wait on a fetch); that is the largest
+  remaining gap for large documents on slow links, and is not built.
+- **One worker copy in the dist**: the `embedpdf-worker.source` and
+  `inline-transport` copies are the fallbacks for a cross-origin worker and for
+  no `Worker` at all; they are never downloaded otherwise. Moving the inline
+  fallback to an opt-in subpath would break zero-config use where `Worker` is
+  missing, for disk space only; left as is.
+- **The viewer's own engine per mount**: the full viewer still makes its own
+  engine when given none; sharing by default would change who owns (and
+  destroys) it. The docs show passing one booted engine instead.
+
+### Scrolling against pdf.js (`bench/browser/stress.mjs --impl pdfjs`)
+
+The minimal pdf.js viewer (`apps/pdfjs-viewer`, default settings, page-width)
+against bm-pdf-view's viewer on the stress test's two scroll phases
+(`--quick`; pdf.js's viewer has no Ctrl+wheel zoom of its own). Median of 3
+runs, interleaved. `node bench/browser/stress.mjs --impl pdfjs,ours --pdf report-500.pdf,scans-1000.pdf --runs 3 --quick`
+
+| pdf | viewer | TTFP | fast fps | fast p95 | fast >16.7 ms | medium fps | longest frame work | RSS peak / after GC |
+|---|---|--:|--:|--:|--:|--:|--:|--:|
+| report-500.pdf | pdf.js | 265 | 48.4 | 33.4 | 21.2% | 57.8 | 135 | 1436 / 1333 MB |
+| report-500.pdf | bm-pdf-view | 525 | 60.0 | 16.7 | 0.0% | 60.0 | 84 | 1520 / 1131 MB |
+| scans-1000.pdf | pdf.js | 1295 | 51.6 | 33.4 | 16.3% | 58.3 | 0 | 2127 / 2095 MB |
+| scans-1000.pdf | bm-pdf-view | 1621 | 60.0 | 16.7 | 0.0% | 60.0 | 0 | 2011 / 1811 MB |
+
+Blank visible pages: 0% for both (a pdf.js page counts as painted once its
+canvas is in the page, which can be a progressive partial render). The time
+to first page here is the stress server's, the documents read from local
+disk.
 
 ## PDFium: JPX edges (`scripts/pdfium/check-jpeg-edges.mjs`)
 

@@ -1,7 +1,7 @@
 // Browser stress benchmark: the real viewer (snippet build: <embedpdf-viewer>, React-on-Preact
 // chrome, the engine in its Web Worker) in headless Chromium, driven by real wheel input.
 //
-//   node bench/browser/stress.mjs [--impl ours|upstream|both|a,b,...] [--pdf scans-1000.pdf] [--runs 1] [--idle secs]
+//   node bench/browser/stress.mjs [--impl ours|upstream|pdfjs|both|a,b,...] [--pdf scans-1000.pdf] [--runs 1] [--idle secs] [--quick]
 //
 // Per run it records, in the page: rAF frame times, long tasks, a 10 Hz sample of which visible
 // pages are still blank, and from Node the RSS of every Chromium process plus the page's JS heap.
@@ -77,9 +77,12 @@ const INSTRUMENT = () => {
   };
   const sample = () => {
     const root = document.querySelector('embedpdf-viewer')?.shadowRoot;
-    if (!root) return;
-    const boxes = root.querySelectorAll('div[style*="--epdf-page-background"]');
+    // `--impl pdfjs`: pdf.js's PDFViewer, whose page div gets its canvas once it shows pixels.
+    const pdfjs = !root && document.querySelector('.pdfViewer');
+    if (!root && !pdfjs) return;
+    const boxes = root ? root.querySelectorAll('div[style*="--epdf-page-background"]') : pdfjs.querySelectorAll(':scope > .page');
     if (!boxes.length) return;
+    const isPaintedHere = root ? isPainted : (box) => !!box.querySelector('.canvasWrapper canvas');
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     const t = performance.now();
@@ -91,7 +94,7 @@ const INSTRUMENT = () => {
       if (r.bottom <= 60 || r.top >= vh || r.right <= 0 || r.left >= vw || r.width < 4) continue;
       visible++;
       now.add(box);
-      const painted = isPainted(box);
+      const painted = isPaintedHere(box);
       if (!painted) blank++;
       let rec = seen.get(box);
       if (!rec) seen.set(box, (rec = { t, done: false }));
@@ -211,7 +214,10 @@ async function runOnce(server, impl, pdf) {
       if (mem.length % 6 === 1) renice(pid);
     } catch {}
   }, 500);
-  const url = `http://127.0.0.1:${server.address().port}/?impl=${impl}&pdf=/fixtures/${pdf}`;
+  const url =
+    impl === 'pdfjs'
+      ? `${pdfjsServer.origin}/?pdf=${pdf}`
+      : `http://127.0.0.1:${server.address().port}/?impl=${impl}&pdf=/fixtures/${pdf}`;
   const navStart = Date.now();
   renice(pid);
   await page.goto(url);
@@ -282,6 +288,15 @@ async function runOnce(server, impl, pdf) {
 
 const fmt = (x, d = 1) => (Number.isFinite(x) ? x.toFixed(d) : '-');
 const server = await startServer();
+// `--impl pdfjs`: the minimal pdf.js viewer of the cold-start bench (bench/coldstart/apps/pdfjs-viewer,
+// built by `node bench/coldstart/build.mjs --apps pdfjs-viewer`), on its own server. It has no
+// zoom gesture of its own: run it with --quick (the two scroll phases).
+const pdfjsServer = impls.includes('pdfjs')
+  ? await (await import('../coldstart/server.mjs')).serve({
+      dist: path.join(here, '../out/coldstart/dist/pdfjs-viewer'),
+      pdfs: Object.fromEntries(pdfs.map((name) => [name, path.join(here, '../out/fixtures', name)])),
+    })
+  : null;
 const results = [];
 try {
   for (const pdf of pdfs) {
@@ -299,6 +314,7 @@ try {
   }
 } finally {
   server.close();
+  await pdfjsServer?.close();
 }
 fs.mkdirSync(path.dirname(outFile), { recursive: true });
 fs.writeFileSync(outFile, JSON.stringify(results, null, 1));
