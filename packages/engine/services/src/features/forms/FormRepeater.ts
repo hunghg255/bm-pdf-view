@@ -88,7 +88,6 @@ export class FormRepeater {
       request.pages === 'all'
         ? this.session
             .allRecords()
-            .sort((a, b) => a.pageIndex - b.pageIndex)
             .map((record) => toPageRef(record.pageObjectNumber))
         : request.pages;
     const targets = pages.map(pageOf);

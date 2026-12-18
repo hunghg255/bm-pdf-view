@@ -101,6 +101,60 @@ describe('foldText', () => {
     expect(f.folded).toBe('');
     expect(f.map.length).toBe(0);
   });
+
+  test('printable ASCII and spaces fold as the general path folds them', () => {
+    // The general path, code point by code point (what the ASCII shortcut skips).
+    const reference = (original: string, options: Parameters<typeof foldText>[1] = {}) => {
+      let folded = '';
+      const map: number[] = [];
+      let lastWasSpace = false;
+      let index = 0;
+      for (const cp of original) {
+        if (/^(?![\t\n\v\f\r])[\p{Cf}\p{Cc}\p{Noncharacter_Code_Point}]$/u.test(cp)) {
+          index += cp.length;
+          continue;
+        }
+        let piece = /\s/.test(cp) ? ' ' : cp.normalize('NFKD');
+        if (piece !== ' ') {
+          if (!options.keepMarks) piece = piece.replace(/\p{M}/gu, '');
+          if (!options.keepCase) piece = piece.toUpperCase().toLowerCase();
+        }
+        for (let at = 0; at < piece.length; at++) {
+          const unit = piece[at]!;
+          if (/\s/.test(unit)) {
+            if (options.dropWhitespace || lastWasSpace) continue;
+            folded += ' ';
+            lastWasSpace = true;
+          } else {
+            folded += unit;
+            lastWasSpace = false;
+          }
+          map.push(index);
+        }
+        index += cp.length;
+      }
+      return { folded, map };
+    };
+    const pool = [
+      ...Array.from({ length: 128 }, (_, code) => String.fromCharCode(code)),
+      'é', 'ﬁ', 'ß', 'İ', '\u00a0', '\u00a8', '\u200b', '\ufeff', '\ud800', '😀', 'ệ', '²', '\u0301',
+    ];
+    let seed = 1;
+    const next = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+    const options = [{}, { keepCase: true }, { keepMarks: true }, { dropWhitespace: true }];
+    for (let round = 0; round < 2000; round++) {
+      let text = '';
+      for (let length = Math.floor(next() * 30); length > 0; length--) {
+        text += pool[Math.floor(next() * pool.length)];
+      }
+      for (const option of options) {
+        const expected = reference(text, option);
+        const actual = foldText(text, option);
+        expect(actual.folded).toBe(expected.folded);
+        expect(Array.from(actual.map)).toEqual(expected.map);
+      }
+    }
+  });
 });
 
 describe('toOriginalRange', () => {

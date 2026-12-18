@@ -139,6 +139,43 @@ the spread. Nothing was changed.
 - Colour-scan fast scroll under CPU load (above).
 - The possible peak-RSS rise on report-500 and mixed (above).
 
+## Algorithmic audit — engine
+
+Hot paths in `packages/engine/{core,services,main}` checked for work that grows
+faster than the job needs. Each fix was measured against the previous main in
+an interleaved run on generated documents (2,500 and 10,000 text pages; 1,000
+pages with 10 annotations and 8 form fields each), and every scenario produced
+the same result hash before and after. Medians where a scenario ran 2–3 times; the
+machine was shared, so treat small differences as noise.
+
+| Where | Before → after | Measured |
+| --- | --- | --- |
+| `WorkerQueue` picking the next job (`main/src/worker/WorkerQueue.ts`) | O(Q) scan per send, ranks recomputed each time → heap, ranks only when working sets change: O(log Q) | 8,000 queued reads: enqueue + drain 8.8 s + 15.0 s → 0.06 s + 0.03 s; mixed reads, writes, aborts 14.0 s + 18.1 s → 6.9 s + 2.5 s; text of 10,000 pages via `Promise.all` 44.6 s → 15.1 s |
+| `PageResidency` choosing a page to close (`services/.../PageResidency.ts`) | O(R) scan on every acquire/release → LRU order kept in a set, O(1) typical | 8,000 resident pages: 21.9 s → 0.11 s (micro); 500: 120 → 20 ms |
+| `DocumentSession.allRecords()` sorted per call; `visibleBoxReader` built a map of all pages per job | O(N log N) per job → cached once per registry, O(1) lookup | 200 geometry reads on a 10,000-page document 1.38 s → 0.86 s (no longer depends on page count) |
+| Search corpus cache (`services/.../pageCorpusCache.ts`, `SearchReader.ts`) | 512-page cap: a second search over 2,500 pages re-read every page; matched pages opened their text twice | 64 MiB byte budget, geometry read from the same text page: first search 13.8 s → 10.2 s (2 runs), second search 4.1 s → 0.02 s |
+| `foldText` (`core/src/search/fold.ts`) | general path for every character | ASCII fast path, same output: 3.5× faster |
+| UTF‑16 text decode (`PageTextReader.ts`) | `String.fromCharCode` chunks | `TextDecoder` (falls back on lone surrogates): ~25× faster decode; text of 10,000 pages 16.2 s → 14.5 s |
+| Form-fill signature rule (`core/src/signature/analysis/evaluate.ts`) | O(fields × changes) | index of appearance edges: 8,000 fields 7.9 s → 0.15 s, 2,000 fields 0.58 s → 0.06 s |
+| `forms.setValue` read-back (`FormMutator.ts`) | rebuilt signature locks after every write | keeps the locks computed for the write: 8,000 fields 4.7 s → 3.2 s per write |
+| Page-change and outline checks (`pageChanges.ts`, `outlineChanges.ts`) | `allRecords().find` per item, O(N) | `hasPage` / map lookup, O(1) |
+
+Looked at and left alone (linear, and small next to the native call they wrap):
+`PoolTransport`, the worker wire (buffers are transferred), annotation and form
+listing in JS, page move/delete bookkeeping, `ruleAnnotation`, the object
+number pool.
+
+What is left is native, in PDFium, and needs a wasm rebuild:
+
+- `CPDF_Document::GetPageIndex` is a linear walk, called once per page by
+  `EPDFDoc_GetPageActionModel`, so `pages.list` is O(N²): 0.17 s at 2,500 pages,
+  1.1 s at 10,000. Checking the page dictionary for `/AA` before asking for the
+  index, or keeping an object-number→index map, makes it linear. The same walk
+  slows page delete and move (5 s and 10 s at 10,000 pages).
+- Form and signature models are rebuilt from scratch at open and after every
+  write (~1.2–1.5 s at 8,000 fields), and `SetFieldValue` plus widget redraw
+  costs ~1 s each at that size, so a batch of K form writes is still O(K × F).
+
 ## Round 2: viewer in Chromium (`bench/browser/stress.mjs`)
 
 Each run opens the real viewer (the snippet build), waits for page 1, then:

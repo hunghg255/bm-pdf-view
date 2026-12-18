@@ -347,7 +347,7 @@ function writable(ctx: ChangeContext, field: string, value: unknown): boolean {
   const target = value as { kind: string; name?: string; destination?: PdfDestination };
   if (target.kind === 'goto') {
     const page = target.destination?.page.objectNumber;
-    return ctx.session.allRecords().some((record) => record.pageObjectNumber === page);
+    return page !== undefined && ctx.session.hasPage(page);
   }
   if (target.kind === 'uri') return true;
   return (

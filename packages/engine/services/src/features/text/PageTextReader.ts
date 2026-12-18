@@ -13,8 +13,8 @@ import { NULL_PTR, type PdfRuntimeModule, type Ptr } from '@bm-pdf-view/engine-r
 
 import type { DocumentSession } from '../../document-session/DocumentSession';
 import { withScratch } from '../../runtime/memory/scratch';
-import { throwIfAborted } from '../../shared/abort';
 import type { Slices } from '../../shared/slices';
+import { withTextPage } from './withTextPage';
 
 /**
  * Per-page slow-path text reader. Acquires a `pagePtr` from the
@@ -46,50 +46,45 @@ export class PageTextReader {
     private readonly session: DocumentSession,
   ) {}
 
-  async read(
+  read(
     pageObjectNumber: PageObjectNumber,
     signal: AbortSignal,
     slices: Slices,
   ): Promise<PageTextSnapshot> {
-    throwIfAborted(signal);
-    const { fn } = this.runtime;
-    const pool = this.session.pagePool();
-    const pagePtr = await pool.acquireInSlices(pageObjectNumber, signal, slices);
-
-    try {
-      throwIfAborted(signal);
-      const textPagePtr = fn.FPDFText_LoadPage(pagePtr);
-      if (!textPagePtr) {
-        throw new EngineError(
-          EngineErrorCode.RuntimeUnavailable,
-          `FPDFText_LoadPage returned null for page object ${pageObjectNumber}`,
-        );
-      }
-      try {
-        throwIfAborted(signal);
-        const charCount = Math.max(fn.FPDFText_CountChars(textPagePtr), 0);
-        const text = readTextFull(this.runtime, textPagePtr, charCount);
-        const charMap = readCharMap(this.runtime, textPagePtr, pageObjectNumber);
-        // Cross-check the two calls against the shared invariants — a
-        // disagreement is an engine bug and must fail loudly, never ship a
-        // snapshot that slices wrong.
-        const violation = charMapViolation(charCount, text.length, charMap);
-        if (violation !== null) {
-          throw new EngineError(
-            EngineErrorCode.RuntimeUnavailable,
-            `char map invariant violated for page object ${pageObjectNumber}: ${violation}`,
-          );
-        }
-        // The fork returns the text as PDFium extracted it; what counts as
-        // text is decided here, once, for search, `doc.text` and copy alike.
-        return toPageText(charMap.length > 0 ? { text, charCount, charMap } : { text, charCount });
-      } finally {
-        fn.FPDFText_ClosePage(textPagePtr);
-      }
-    } finally {
-      pool.release(pageObjectNumber);
-    }
+    return withTextPage(
+      this.runtime,
+      this.session,
+      pageObjectNumber,
+      signal,
+      slices,
+      (textPagePtr) => readPageText(this.runtime, textPagePtr, pageObjectNumber),
+    );
   }
+}
+
+/** The text of an open text page (see {@link PageTextReader}). */
+export function readPageText(
+  runtime: PdfRuntimeModule,
+  textPagePtr: Ptr,
+  pageObjectNumber: PageObjectNumber,
+): PageTextSnapshot {
+  const { fn } = runtime;
+  const charCount = Math.max(fn.FPDFText_CountChars(textPagePtr), 0);
+  const text = readTextFull(runtime, textPagePtr, charCount);
+  const charMap = readCharMap(runtime, textPagePtr, pageObjectNumber);
+  // Cross-check the two calls against the shared invariants — a
+  // disagreement is an engine bug and must fail loudly, never ship a
+  // snapshot that slices wrong.
+  const violation = charMapViolation(charCount, text.length, charMap);
+  if (violation !== null) {
+    throw new EngineError(
+      EngineErrorCode.RuntimeUnavailable,
+      `char map invariant violated for page object ${pageObjectNumber}: ${violation}`,
+    );
+  }
+  // The fork returns the text as PDFium extracted it; what counts as
+  // text is decided here, once, for search, `doc.text` and copy alike.
+  return toPageText(charMap.length > 0 ? { text, charCount, charMap } : { text, charCount });
 }
 
 /**
@@ -109,7 +104,29 @@ function readTextFull(runtime: PdfRuntimeModule, textPagePtr: Ptr, charCount: nu
   });
 }
 
+/**
+ * Well-formed UTF-16 decodes natively, about 25 times faster than building
+ * the string from code units. The decoder is strict (a lone surrogate
+ * throws) and keeps a leading U+FEFF, so it returns exactly what the
+ * code-unit path does; text with a lone surrogate takes that path.
+ */
+const utf16Decoder =
+  typeof TextDecoder === 'function'
+    ? new TextDecoder('utf-16le', { fatal: true, ignoreBOM: true })
+    : null;
+
 function decodeUtf16Le(bytes: Uint8Array): string {
+  if (utf16Decoder) {
+    try {
+      return utf16Decoder.decode(bytes);
+    } catch {
+      // A lone surrogate: kept as it is, below.
+    }
+  }
+  return decodeUtf16Units(bytes);
+}
+
+function decodeUtf16Units(bytes: Uint8Array): string {
   const units = new Uint16Array(bytes.buffer, bytes.byteOffset, bytes.byteLength >> 1);
   let out = '';
   const CHUNK = 0x2000;

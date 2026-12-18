@@ -487,6 +487,78 @@ describe('a running read giving way', () => {
     expect(await drain(sent, answer, sent.length - 1)).toEqual(['text of 2', 'text of 1']);
     await Promise.all([reading, next]);
   });
+
+  test('many reads go out best ranked first, in call order among equals, with or without other jobs in line', async () => {
+    // While only reads are in line the queue keeps them in a heap instead of
+    // ranking the whole line for each pick; the order is the same.
+    const run = async (otherWrite: boolean) => {
+      const { transport, sent, answer } = fakeTransport();
+      const queue = new WorkerQueue(transport);
+      queue.setWorkingSet('doc', 'stage', [shown(7, 'visible', 50), shown(9, 'near', 0)]);
+      // Sent at once, and it moves a buffer, so nothing makes it give way.
+      const first = queue.enqueue({
+        buildPack: (jobId: number) =>
+          wirePack(
+            {
+              kind: 'pages.text',
+              effect: 'read',
+              jobId,
+              docId: 'doc',
+              page: { kind: 'objectNumber', objectNumber: 1 },
+              name: 'first',
+            } as unknown as WorkerJobRequest,
+            [new ArrayBuffer(1)],
+          ),
+      });
+      const jobs: Promise<unknown>[] = [first];
+      // A write of another document holds no read back, but it is in line.
+      if (otherWrite) {
+        jobs.push(
+          queue.enqueue({
+            buildPack: (jobId: number) =>
+              wirePack({
+                kind: 'metadata.update',
+                effect: 'write',
+                jobId,
+                docId: 'other',
+                name: 'write',
+              } as unknown as WorkerJobRequest),
+          }),
+        );
+      }
+      const priorities = ['auto', 'high', 'low'] as const;
+      for (let index = 0; index < 300; index++) {
+        const priority = priorities[(index * 7) % 3]!;
+        const page = 1 + ((index * 13) % 11);
+        jobs.push(
+          queue.withFacts({ priority }).enqueue(read(`${index} ${priority} p${page}`, page)),
+        );
+        // The camera moves while the line is long.
+        if (index === 150) queue.setWorkingSet('doc', 'stage', [shown(3, 'visible', 80)]);
+      }
+      const order = await drain(sent, answer);
+      await Promise.all(jobs);
+      return order.filter((name) => name !== 'write');
+    };
+    const reads = await run(false);
+    expect(reads[0]).toBe('first');
+    const rest = reads.slice(1);
+    expect(rest).toHaveLength(300);
+    // By rank: low last, page 3 on screen first, high before auto; then call order.
+    const key = (name: string) => {
+      const [index, priority, page] = name.split(' ');
+      const level =
+        (priority === 'low' ? 0 : 4) + (page === 'p3' ? 2 : 0) + (priority === 'high' ? 1 : 0);
+      return [-level, Number(index)] as const;
+    };
+    const sorted = [...rest].sort((a, b) => {
+      const [la, ia] = key(a);
+      const [lb, ib] = key(b);
+      return la !== lb ? la - lb : ia - ib;
+    });
+    expect(rest).toEqual(sorted);
+    expect(await run(true)).toEqual(reads);
+  });
 });
 
 /** A read of page `page` of `doc` (of the whole document without one), named by `docId`'s slot. */

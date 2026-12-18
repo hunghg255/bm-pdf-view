@@ -1108,6 +1108,29 @@ function ruleFormFill(ctx: StepContext): void {
     ...ctx.before.fieldByObj,
     ...ctx.after.fieldByObj,
   ]);
+  // The changes an object's /AP reaches, by that object, in step order: built
+  // the first time an untouched field needs it. Scanning every change for
+  // every field made this rule O(fields x changes).
+  let appearanceIndex: Map<number, number[]> | null = null;
+  /** The changes, in step order, that some object of `owners` uses as an appearance. */
+  const appearancesUnder = (owners: ReadonlySet<number>): ObjectChange[] => {
+    if (!appearanceIndex) {
+      appearanceIndex = new Map();
+      ctx.changes.forEach((c, at) => {
+        for (const side of SIDES) {
+          for (const e of c.usage[side]) {
+            if (!isAppearance(e.label)) continue;
+            let list = appearanceIndex!.get(e.parent);
+            if (!list) appearanceIndex!.set(e.parent, (list = []));
+            if (list[list.length - 1] !== at) list.push(at);
+          }
+        }
+      });
+    }
+    const at = new Set<number>();
+    for (const owner of owners) for (const index of appearanceIndex.get(owner) ?? []) at.add(index);
+    return [...at].sort((a, b) => a - b).map((index) => ctx.changes[index]!);
+  };
   for (const [num, field] of fields) {
     if (field.kind === 'signature') continue;
     const isButton = field.kind === 'pushbutton';
@@ -1128,14 +1151,10 @@ function ruleFormFill(ctx: StepContext): void {
     // stays unexplained unless that field is filled in the same step.
     const appearanceOnly =
       !fc && widgetChanges.length === 0
-        ? ctx.changes.filter(
-            (c) =>
-              SIDES.some((side) =>
-                c.usage[side].some((e) => owners.has(e.parent) && isAppearance(e.label)),
-              ) &&
-              SIDES.every((side) =>
-                c.usage[side].every((e) => !isAppearance(e.label) || owners.has(e.parent)),
-              ),
+        ? appearancesUnder(owners).filter((c) =>
+            SIDES.every((side) =>
+              c.usage[side].every((e) => !isAppearance(e.label) || owners.has(e.parent)),
+            ),
           )
         : [];
     if (!fc && widgetChanges.length === 0 && appearanceOnly.length === 0) continue;

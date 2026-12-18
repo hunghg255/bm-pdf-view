@@ -97,6 +97,8 @@ export class DocumentSession {
   /** pageIndex -> record */
   private readonly recordsByIndex = new Map<number, PageRecord>();
   private fullyEnumerated = false;
+  /** {@link allRecords}, cached until the registry is dropped. */
+  private orderedRecords: readonly PageRecord[] | null = null;
 
   /** Bumped by {@link invalidateDerived}: the version caches built from the document key on. */
   private cacheSeqCounter = 0;
@@ -239,9 +241,7 @@ export class DocumentSession {
     this._kind = handle.kind;
     this._source = handle.source;
     this.pages = new PagePtrPool(this.runtime, handle.docPtr, this.residency);
-    this.recordsByIndex.clear();
-    this.recordsByObjectNumber.clear();
-    this.fullyEnumerated = false;
+    this.forgetPageRegistry();
     this.cacheSeqCounter++;
     this.editsSeqCounter++;
     this.loadedSeq = this.editsSeqCounter;
@@ -348,6 +348,12 @@ export class DocumentSession {
     return found;
   }
 
+  /** Whether the document has a page with this object number (enumerates the page tree once). */
+  hasPage(pageObjectNumber: PageObjectNumber): boolean {
+    this.ensureFullPageRegistry();
+    return this.recordsByObjectNumber.has(pageObjectNumber);
+  }
+
   /**
    * Resolve a page address to its registry record — the one boundary where
    * a `PageRef` becomes a page object number. Throws `NotFound` for an
@@ -363,11 +369,14 @@ export class DocumentSession {
   }
 
   /** All page records, in display order. Forces full enumeration. */
-  allRecords(): PageRecord[] {
+  allRecords(): readonly PageRecord[] {
     this.ensureFullPageRegistry();
-    return Array.from(this.recordsByIndex.entries())
+    // Built once per enumeration: whole-document reads ask for it on every
+    // job, and sorting the registry each time made each of them O(n log n).
+    this.orderedRecords ??= Array.from(this.recordsByIndex.entries())
       .sort(([a], [b]) => a - b)
       .map(([, r]) => r);
+    return this.orderedRecords;
   }
 
   /**
@@ -376,10 +385,16 @@ export class DocumentSession {
    * after `FPDF_MovePages` shuffles page positions.
    */
   refreshPageRegistry(): void {
+    this.forgetPageRegistry();
+    this.ensureFullPageRegistry();
+  }
+
+  /** Drops the page registry: the next lookup enumerates the page tree again. */
+  private forgetPageRegistry(): void {
     this.recordsByIndex.clear();
     this.recordsByObjectNumber.clear();
     this.fullyEnumerated = false;
-    this.ensureFullPageRegistry();
+    this.orderedRecords = null;
   }
 
   /**
@@ -526,9 +541,7 @@ export class DocumentSession {
     // Object numbers the transaction used now resolve to nothing, and its
     // page edits are gone: the drawings and page registry read them again.
     this.drawings?.forget();
-    this.recordsByIndex.clear();
-    this.recordsByObjectNumber.clear();
-    this.fullyEnumerated = false;
+    this.forgetPageRegistry();
     this.invalidateDerived();
     if (!aborted) this.unusableReason = 'a layer transaction failed to abort';
   }
@@ -713,9 +726,7 @@ export class DocumentSession {
       this.lastCompletion = null;
       this.drawings = null;
       this.transaction = null;
-      this.recordsByIndex.clear();
-      this.recordsByObjectNumber.clear();
-      this.fullyEnumerated = false;
+      this.forgetPageRegistry();
     }
 
     // Retained resources go last (reverse order): the session doc that

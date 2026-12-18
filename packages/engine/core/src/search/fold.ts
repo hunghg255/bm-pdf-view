@@ -64,6 +64,26 @@ export function foldText(original: string, options: FoldOptions = {}): FoldedTex
 
   let index = 0;
   for (const cp of original) {
+    const code = cp.charCodeAt(0);
+    if (code > 0x20 && code < 0x7f) {
+      // Printable ASCII, most of any page: not ignorable, not whitespace,
+      // its own NFKD with no marks, and A-Z is all that case folds. The
+      // general path below gives the same, at many times the cost.
+      units.push(options.keepCase || code < 0x41 || code > 0x5a ? cp : String.fromCharCode(code + 32));
+      map.push(index);
+      lastWasSpace = false;
+      index += 1;
+      continue;
+    }
+    if (code === 0x20) {
+      if (!options.dropWhitespace && !lastWasSpace) {
+        units.push(' ');
+        map.push(index);
+        lastWasSpace = true;
+      }
+      index += 1;
+      continue;
+    }
     // Before the whitespace test: JavaScript's `\s` includes `U+FEFF`.
     if (IGNORABLE.test(cp)) {
       index += cp.length;

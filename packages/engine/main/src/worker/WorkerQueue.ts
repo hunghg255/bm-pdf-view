@@ -67,6 +67,8 @@ export interface JobQueue {
 
 interface Job {
   readonly jobId: JobId;
+  /** When it was queued: its place in call order among the reads. */
+  readonly seq: number;
   /** Null while an async `buildPack` builds it. */
   pack: WirePack<WorkerJobRequest> | null;
   built: boolean;
@@ -124,6 +126,23 @@ export class WorkerQueue implements JobQueue {
   private readonly unsubscribe: () => void;
   private readonly maxConcurrency: number;
   private inFlight = 0;
+  /** The jobs sent and not answered yet. */
+  private readonly running = new Set<Job>();
+  /**
+   * The jobs in line whose effect is not `read`. While there are none, no job
+   * holds another back (see `jobOrder.ts`), and the next job is simply the
+   * highest ranked, earliest asked: {@link ready} keeps them in that order.
+   */
+  private nonReads = 0;
+  /**
+   * The reads that may be sent, best first; null when it must be built again
+   * (other jobs were in line, or ranks changed). Entries of jobs sent or done
+   * since are skipped when they come up.
+   */
+  private ready: ReadyHeap | null = null;
+  /** The working sets changed since the ranks were last worked out. */
+  private ranksStale = false;
+  private seq = 0;
 
   private destroyed = false;
 
@@ -176,6 +195,7 @@ export class WorkerQueue implements JobQueue {
     return new AbortablePromise<R>((resolve, reject, _progress, signal) => {
       const job: Job = {
         jobId,
+        seq: this.seq++,
         pack,
         built: pack !== null,
         effect: line.effect,
@@ -196,6 +216,9 @@ export class WorkerQueue implements JobQueue {
       };
       this.jobs.splice(place, 0, job);
       this.byId.set(jobId, job);
+      if (job.effect !== 'read') this.nonReads += 1;
+      job.rank = this.rankNow(job);
+      if (job.built) this.ready?.push(job);
 
       const onAbort = () => {
         if (!this.byId.has(jobId)) return;
@@ -245,6 +268,7 @@ export class WorkerQueue implements JobQueue {
     }
     job.pack = pack;
     job.built = true;
+    this.ready?.push(job);
     this.tick();
   }
 
@@ -275,6 +299,7 @@ export class WorkerQueue implements JobQueue {
       views?.delete(view);
       if (views?.size === 0) this.workingSets.delete(docId);
     }
+    this.ranksStale = true;
     this.tell((jobId) =>
       wirePack({ kind: 'pages.workingSet', jobId, docId, view, pages: [...pages] }),
     );
@@ -285,6 +310,7 @@ export class WorkerQueue implements JobQueue {
   /** A document closed: its views say nothing any more. */
   forgetWorkingSets(docId: string): void {
     this.workingSets.delete(docId);
+    this.ranksStale = true;
   }
 
   /**
@@ -308,6 +334,7 @@ export class WorkerQueue implements JobQueue {
         return;
       }
       job.sent = true;
+      this.running.add(job);
       this.inFlight += 1;
       this.transport.send(job.pack!);
     }
@@ -326,6 +353,10 @@ export class WorkerQueue implements JobQueue {
    * nothing would run.
    */
   private preemptFor(next: Job): void {
+    if (this.nonReads === 0) {
+      this.preemptAmongReads(next);
+      return;
+    }
     const ranks = ranksInLine(this.jobs);
     const nextRank = ranks[this.jobs.indexOf(next)]!;
     let victim: Job | undefined;
@@ -346,10 +377,57 @@ export class WorkerQueue implements JobQueue {
     this.transport.send(wirePack({ kind: 'abort', jobId: victim.jobId }));
   }
 
-  /** The job to send next, every job ranked by where it is now, the running ones too. */
+  /**
+   * {@link preemptFor} while only reads are in line: no job lends another its
+   * rank, so each runs at its own, and only the running ones need a look.
+   */
+  private preemptAmongReads(next: Job): void {
+    let victim: Job | undefined;
+    for (const running of this.running) {
+      if (running.preempted || running.aborted) continue;
+      if (running.pack!.transfer.length > 0) continue;
+      if (!clearlyOutranks(next.rank, running.rank)) continue;
+      // The least urgent; the earliest asked among equals.
+      if (
+        !victim ||
+        running.rank < victim.rank ||
+        (running.rank === victim.rank && running.seq < victim.seq)
+      ) {
+        victim = running;
+      }
+    }
+    if (!victim) return;
+    victim.preempted = true;
+    this.transport.send(wirePack({ kind: 'abort', jobId: victim.jobId }));
+  }
+
+  /**
+   * The job to send next, every job ranked by where it is now, the running ones
+   * too. A rank only changes with the working sets, so ranks are worked out
+   * again when those change, and a job's when it is queued. While only reads
+   * are in line the pick takes the best of {@link ready} instead of walking
+   * the line: the same job, without a cost per job waiting.
+   */
   private pick(): Job | undefined {
-    for (const job of this.jobs) job.rank = this.rankNow(job);
-    return nextJob(this.jobs);
+    if (this.ranksStale) {
+      this.ranksStale = false;
+      for (const job of this.jobs) job.rank = this.rankNow(job);
+      this.ready = null;
+    }
+    if (this.nonReads > 0) {
+      this.ready = null;
+      return nextJob(this.jobs);
+    }
+    if (!this.ready) {
+      this.ready = new ReadyHeap();
+      for (const job of this.jobs) if (!job.sent && job.built) this.ready.push(job);
+    }
+    for (;;) {
+      const best = this.ready.peek();
+      if (!best) return undefined;
+      if (!best.sent && best.built && this.byId.get(best.jobId) === best) return best;
+      this.ready.pop();
+    }
   }
 
   /** The job's rank with the working sets as they are now. */
@@ -366,8 +444,12 @@ export class WorkerQueue implements JobQueue {
 
   private remove(job: Job): void {
     this.byId.delete(job.jobId);
+    this.running.delete(job);
     const index = this.jobs.indexOf(job);
-    if (index >= 0) this.jobs.splice(index, 1);
+    if (index >= 0) {
+      this.jobs.splice(index, 1);
+      if (job.effect !== 'read') this.nonReads -= 1;
+    }
   }
 
   private handleResponse(msg: WorkerResponse): void {
@@ -380,6 +462,8 @@ export class WorkerQueue implements JobQueue {
       // comes. Nothing else is in flight for that id.
       job.sent = false;
       job.preempted = false;
+      this.running.delete(job);
+      this.ready?.push(job);
       this.tick();
       return;
     }
@@ -459,6 +543,53 @@ export class WorkerQueue implements JobQueue {
 }
 
 const NO_VIEWS: ViewSets = new Map();
+
+/**
+ * Jobs by how soon they run: the highest rank first, the earliest asked among
+ * equals, as `nextJob` picks among jobs that nothing holds back. A binary heap.
+ */
+class ReadyHeap {
+  private readonly items: Job[] = [];
+
+  peek(): Job | undefined {
+    return this.items[0];
+  }
+
+  push(job: Job): void {
+    const items = this.items;
+    let at = items.length;
+    items.push(job);
+    while (at > 0) {
+      const parent = (at - 1) >> 1;
+      if (!before(job, items[parent]!)) break;
+      items[at] = items[parent]!;
+      at = parent;
+    }
+    items[at] = job;
+  }
+
+  pop(): void {
+    const items = this.items;
+    const last = items.pop();
+    if (last === undefined || items.length === 0) return;
+    let at = 0;
+    for (;;) {
+      const left = at * 2 + 1;
+      if (left >= items.length) break;
+      const right = left + 1;
+      const child = right < items.length && before(items[right]!, items[left]!) ? right : left;
+      if (!before(items[child]!, last)) break;
+      items[at] = items[child]!;
+      at = child;
+    }
+    items[at] = last;
+  }
+}
+
+/** Whether `a` runs before `b`: higher rank, then asked earlier. */
+function before(a: Job, b: Job): boolean {
+  return a.rank !== b.rank ? a.rank > b.rank : a.seq < b.seq;
+}
 
 /** The place a built request states. */
 function lineOf(request: WorkerJobRequest): JobPlace {

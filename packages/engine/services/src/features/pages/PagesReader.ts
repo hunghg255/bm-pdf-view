@@ -159,20 +159,13 @@ export function visibleBoxReader(
   session: DocumentSession,
 ): VisibleBoxOf {
   const boxes = new Map<number, PdfRect>();
-  let indexes: Map<number, number> | null = null;
   return (page) => {
     const known = boxes.get(page.objectNumber);
     if (known) return known;
-    indexes ??= new Map(
-      session.allRecords().map((record) => [record.pageObjectNumber, record.pageIndex]),
-    );
-    const index = indexes.get(page.objectNumber);
-    if (index === undefined) {
-      throw new EngineError(
-        EngineErrorCode.NotFound,
-        `no page with object number ${page.objectNumber}`,
-      );
-    }
+    // The session's registry answers in O(1); it throws NotFound for a page
+    // that isn't in the document. (A reader is made per job: indexing every
+    // page here cost each page-space result O(pages).)
+    const index = session.recordByObjectNumber(page.objectNumber).pageIndex;
     const { fn, mem } = runtime;
     const docPtr = session.requireDocPtr();
     const box = withScratch(

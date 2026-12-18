@@ -62,7 +62,13 @@ import { fontWriteContext, type FontRegistrar } from '../fonts';
 import { createUnattachedWidget, writeWidgetFlags } from './internal/authorWidget';
 import { flagMasks } from './internal/fieldFlagBits';
 import { acquireFormModel } from './internal/formModelCache';
-import { assertFieldNotLocked, fieldLocksOf, readFieldLocks } from './internal/signatureLocks';
+import {
+  assertFieldNotLocked,
+  fieldLocksOf,
+  keepFieldLocks,
+  readFieldLocks,
+  type FieldLockLookup,
+} from './internal/signatureLocks';
 import { formMutationMeta, redrawnByValue } from './internal/formMutationMeta';
 import { bakeWidgetAppearance, clearWidgetMark } from '../signature/internal/appearance';
 import {
@@ -170,16 +176,13 @@ export class FormMutator {
     this.assertWritable(resolved);
 
     const docPtr = this.session.requireDocPtr();
-    const before = readFieldAt(
-      this.runtime,
-      model,
-      resolved.fieldIndex,
-      docPtr,
-      fieldLocksOf(this.runtime, this.session),
-    );
+    const locks = fieldLocksOf(this.runtime, this.session);
+    const before = readFieldAt(this.runtime, model, resolved.fieldIndex, docPtr, locks);
     const after = fieldAfterValue({ field: before, widgets: [] }, value).field;
     const changed = this.writeFieldAfter(resolved.fieldObjectNumber, before, after);
-    return this.readBack(resolved.fieldObjectNumber, changed ?? []);
+    // A value write changes signatures only when the field is one.
+    const keptLocks = before.kind === 'signature' ? undefined : { locks };
+    return this.readBack(resolved.fieldObjectNumber, changed ?? [], undefined, keptLocks);
   }
 
   /**
@@ -230,13 +233,8 @@ export class FormMutator {
     const resolved = resolveFieldRef(this.runtime, model, ref);
     this.assertWritable(resolved);
     const docPtr = this.session.requireDocPtr();
-    const field = readFieldAt(
-      this.runtime,
-      model,
-      resolved.fieldIndex,
-      docPtr,
-      fieldLocksOf(this.runtime, this.session),
-    );
+    const locks = fieldLocksOf(this.runtime, this.session);
+    const field = readFieldAt(this.runtime, model, resolved.fieldIndex, docPtr, locks);
     if (field.kind !== 'text' && field.kind !== 'combobox') {
       throw new EngineError(
         EngineErrorCode.InvalidArg,
@@ -258,7 +256,8 @@ export class FormMutator {
     if (changed === null) {
       throw new EngineError(EngineErrorCode.Unknown, 'the appearance text could not be drawn');
     }
-    return this.readBack(resolved.fieldObjectNumber, changed, true);
+    // A text field's or dropdown's drawing: no signature changes.
+    return this.readBack(resolved.fieldObjectNumber, changed, true, { locks });
   }
 
   /**
@@ -1496,8 +1495,11 @@ export class FormMutator {
     changedObjNums: number[],
     /** Whether the write drew the widgets again; a value write: by the field's kind. */
     redraws?: boolean,
+    /** The signature locks from before the write, when it changed no signature (see `keepFieldLocks`). */
+    kept?: { locks: FieldLockLookup | null },
   ): FieldWriteResult<FormSetValueResult<PdfCoordinates>> {
     this.session.invalidateDerived();
+    if (kept) keepFieldLocks(this.session, kept.locks);
     const fresh = acquireFormModel(this.runtime, this.session);
     const fieldIndex = this.runtime.fn.EPDFForm_GetFieldIndexByObjNum(fresh, fieldObjectNumber);
     if (fieldIndex < 0) {

@@ -394,7 +394,9 @@ function digestOf(ctx: ChangeContext, page: number): string {
   const { fn, mem } = ctx.runtime;
   const docPtr = ctx.session.requireDocPtr();
   const bytes = canonicalDict(ctx.runtime, docPtr, page, PAGE_DEEP_KEYS, PAGE_SKIPPED_KEYS);
-  const index = ctx.session.allRecords().find((record) => record.pageObjectNumber === page);
+  const index = ctx.session.hasPage(page)
+    ? ctx.session.recordByObjectNumber(page)
+    : undefined;
   const turn = index ? rotationAt(ctx.runtime, docPtr, index.pageIndex) : 0;
   const turned = new TextEncoder().encode(`\nturn ${turn}`);
   const digested = new Uint8Array(bytes.byteLength + turned.byteLength);

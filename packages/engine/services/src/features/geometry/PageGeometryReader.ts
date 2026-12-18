@@ -11,18 +11,17 @@ import type {
 import {
   EngineError,
   EngineErrorCode,
-  normalizePdfRect,
   pdfQuadBounds,
 } from '@bm-pdf-view/engine-core/runtime';
-import type { PdfRuntimeModule } from '@bm-pdf-view/engine-runtime';
+import type { PdfRuntimeModule, Ptr } from '@bm-pdf-view/engine-runtime';
 
 import type { DocumentSession } from '../../document-session/DocumentSession';
 import {
   EPDF_CHAR_GEOMETRY_LAYOUT,
   EPDF_PAGE_CHAR_GEOMETRY_LAYOUT,
 } from '../../runtime/memory/structs';
-import { throwIfAborted } from '../../shared/abort';
 import { SliceTimer, type Slices } from '../../shared/slices';
+import { withTextPage } from '../text/withTextPage';
 
 /**
  * Mid-object orientation drift that forces a run split (~0.5°). Real content
@@ -105,62 +104,63 @@ export class PageGeometryReader {
    * the read pauses between two calls once a slice's budget is spent, so an
    * abort stops it at either.
    */
-  async read(
+  read(
     pageObjectNumber: PageObjectNumber,
     signal: AbortSignal,
     slices: Slices,
   ): Promise<PageGeometrySnapshot<PdfCoordinates>> {
-    throwIfAborted(signal);
-    const { fn, mem } = this.runtime;
-    const pool = this.session.pagePool();
-    const pagePtr = await pool.acquireInSlices(pageObjectNumber, signal, slices);
+    return withTextPage(
+      this.runtime,
+      this.session,
+      pageObjectNumber,
+      signal,
+      slices,
+      (textPagePtr) => readPageGeometry(this.runtime, textPagePtr, pageObjectNumber, signal, slices),
+    );
+  }
+}
 
-    try {
-      throwIfAborted(signal);
-      const textPagePtr = fn.FPDFText_LoadPage(pagePtr);
-      if (!textPagePtr) {
+/**
+ * The text geometry of an open text page (see {@link PageGeometryReader}).
+ * Pauses between two reads once a slice's budget is spent, so an abort stops
+ * it there.
+ */
+export async function readPageGeometry(
+  runtime: PdfRuntimeModule,
+  textPagePtr: Ptr,
+  pageObjectNumber: PageObjectNumber,
+  signal: AbortSignal,
+  slices: Slices,
+): Promise<PageGeometrySnapshot<PdfCoordinates>> {
+  const { fn, mem } = runtime;
+  const glyphCount = Math.max(fn.FPDFText_CountChars(textPagePtr), 0);
+  if (glyphCount === 0) return { runs: [] };
+
+  const records: RawGeometryGlyphRecord[] = [];
+  const capacity = Math.min(glyphCount, GLYPHS_PER_CALL);
+  const bufferPtr = mem.alloc(capacity * EPDF_PAGE_CHAR_GEOMETRY_LAYOUT.bytes);
+  try {
+    const timer = new SliceTimer(slices, signal);
+    for (let start = 0; start < glyphCount; start += capacity) {
+      if (timer.due) await timer.pause();
+      const expected = Math.min(capacity, glyphCount - start);
+      const written = fn.EPDFText_GetPageGeometry(textPagePtr, start, capacity, bufferPtr);
+      if (written !== expected) {
         throw new EngineError(
           EngineErrorCode.RuntimeUnavailable,
-          `FPDFText_LoadPage returned null for page object ${pageObjectNumber}`,
+          `EPDFText_GetPageGeometry read ${written} of ${expected} glyphs from ${start} for page object ${pageObjectNumber}`,
         );
       }
-      try {
-        throwIfAborted(signal);
-        const glyphCount = Math.max(fn.FPDFText_CountChars(textPagePtr), 0);
-        if (glyphCount === 0) return { runs: [] };
-
-        const records: RawGeometryGlyphRecord[] = [];
-        const capacity = Math.min(glyphCount, GLYPHS_PER_CALL);
-        const bufferPtr = mem.alloc(capacity * EPDF_PAGE_CHAR_GEOMETRY_LAYOUT.bytes);
-        try {
-          const timer = new SliceTimer(slices, signal);
-          for (let start = 0; start < glyphCount; start += capacity) {
-            if (timer.due) await timer.pause();
-            const expected = Math.min(capacity, glyphCount - start);
-            const written = fn.EPDFText_GetPageGeometry(textPagePtr, start, capacity, bufferPtr);
-            if (written !== expected) {
-              throw new EngineError(
-                EngineErrorCode.RuntimeUnavailable,
-                `EPDFText_GetPageGeometry read ${written} of ${expected} glyphs from ${start} for page object ${pageObjectNumber}`,
-              );
-            }
-            appendGlyphRecords(
-              records,
-              mem.readBytes(bufferPtr, written * EPDF_PAGE_CHAR_GEOMETRY_LAYOUT.bytes),
-            );
-          }
-        } finally {
-          mem.free(bufferPtr);
-        }
-
-        return { runs: buildRunsFromRawGlyphs(records) };
-      } finally {
-        fn.FPDFText_ClosePage(textPagePtr);
-      }
-    } finally {
-      pool.release(pageObjectNumber);
+      appendGlyphRecords(
+        records,
+        mem.readBytes(bufferPtr, written * EPDF_PAGE_CHAR_GEOMETRY_LAYOUT.bytes),
+      );
     }
+  } finally {
+    mem.free(bufferPtr);
   }
+
+  return { runs: buildRunsFromRawGlyphs(records) };
 }
 
 /**
@@ -175,8 +175,19 @@ export function appendGlyphRecords(records: RawGeometryGlyphRecord[], bytes: Uin
   const { offsets, flags: bits } = EPDF_CHAR_GEOMETRY_LAYOUT;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const f32 = (at: number) => view.getFloat32(at, true);
-  const rectAt = (at: number): PdfRect =>
-    normalizePdfRect({ left: f32(at), top: f32(at + 4), right: f32(at + 8), bottom: f32(at + 12) });
+  // `normalizePdfRect` of the box as written, without the box in between.
+  const rectAt = (at: number): PdfRect => {
+    const left = f32(at);
+    const top = f32(at + 4);
+    const right = f32(at + 8);
+    const bottom = f32(at + 12);
+    return {
+      left: Math.min(left, right),
+      right: Math.max(left, right),
+      bottom: Math.min(top, bottom),
+      top: Math.max(top, bottom),
+    };
+  };
   const quadAt = (at: number): PdfQuad => ({
     upperLeft: { x: f32(at), y: f32(at + 4) },
     upperRight: { x: f32(at + 8), y: f32(at + 12) },
@@ -188,7 +199,7 @@ export function appendGlyphRecords(records: RawGeometryGlyphRecord[], bytes: Uin
   for (let at = 0; at + recordBytes <= bytes.byteLength; at += recordBytes) {
     const geometry = at + record.geometry;
     const objectKey = view.getUint32(at + record.objectRun, true);
-    const glyph: RawGeometryGlyphRecord = { objectKey, ...glyphAt(geometry) };
+    const glyph = glyphAt(objectKey, geometry);
     if (objectKey !== prevObjectKey) {
       glyph.fontSize = f32(at + record.fontSize);
       prevObjectKey = objectKey;
@@ -196,16 +207,18 @@ export function appendGlyphRecords(records: RawGeometryGlyphRecord[], bytes: Uin
     records.push(glyph);
   }
 
-  function glyphAt(geometry: number): Omit<RawGeometryGlyphRecord, 'objectKey' | 'fontSize'> {
+  function glyphAt(objectKey: number, geometry: number): RawGeometryGlyphRecord {
     const native = view.getUint32(geometry + offsets.flags, true);
     // Degenerate geometry keeps the legacy zeroed-glyph convention so
     // upright snapshots stay bit-identical to the pre-orientation reader.
     if (native & bits.empty) {
-      return emptyRawGlyph();
+      return { objectKey, ...emptyRawGlyph() };
     }
 
     const upright = Boolean(native & bits.upright);
-    const raw: Omit<RawGeometryGlyphRecord, 'objectKey' | 'fontSize'> = {
+    // Built in place, `objectKey` first: no copy per glyph.
+    const raw: RawGeometryGlyphRecord = {
+      objectKey,
       flags: native & bits.space ? FLAG_SPACE : 0,
       looseBox: rectAt(geometry + offsets.looseBox),
       upright,

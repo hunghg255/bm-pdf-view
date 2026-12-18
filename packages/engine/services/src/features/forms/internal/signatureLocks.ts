@@ -36,6 +36,18 @@ export function fieldLocksOf(
 }
 
 /**
+ * Carries `locks`, read before a write, over to the document as the write
+ * left it: for a write that changes no signature field and no signature
+ * dictionary (a value or its drawing on another kind of field), so the locks
+ * are what reading them again would give. Reading them again builds the
+ * whole signature model, which on a form of thousands of fields costs as
+ * much as the write; a fill of many fields paid it once per field.
+ */
+export function keepFieldLocks(session: DocumentSession, locks: FieldLockLookup | null): void {
+  LOCKS.set(session, { seq: session.cacheSeq(), locks });
+}
+
+/**
  * The field locks a write refuses (see {@link fieldLocksOf}); `null` when
  * there are none. Every write refuses a locked field: document-derived
  * authority, the same way encryption bits are. Off under

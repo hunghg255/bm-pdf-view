@@ -97,6 +97,14 @@ export class PageResidency {
   private readonly workingSets = new Map<object, Map<string, Map<PageObjectNumber, Placed>>>();
   private totalBytes = 0;
   private clock = 0;
+  /**
+   * Every kept page, least recently used first: insertion order follows
+   * `lastUsed`, as {@link touch} moves a page to the end. So the page that
+   * closes first is found near the front, not by scanning every page.
+   */
+  private readonly byUse = new Set<ResidentPage>();
+  /** The kept pages bigger than the whole budget, usually none. */
+  private readonly overBudget = new Set<ResidentPage>();
   private timer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
@@ -186,7 +194,7 @@ export class PageResidency {
     if (!page || page.refs <= 0) return;
     page.refs--;
     if (page.refs > 0) return;
-    page.lastUsed = ++this.clock;
+    this.touch(page);
     // A page half loaded has drawn nothing yet. A page whose image cache
     // can't be emptied (a render of it is still open) can't be kept.
     if (page.loaded && !this.runtime.fn.EPDFPage_ResetRenderCache(page.ptr)) {
@@ -293,7 +301,7 @@ export class PageResidency {
       this.close(page);
       return null;
     }
-    page.lastUsed = ++this.clock;
+    this.touch(page);
     return page;
   }
 
@@ -318,8 +326,23 @@ export class PageResidency {
       this.pages.set(owner, owned);
     }
     owned.set(pageObjectNumber, page);
+    this.byUse.add(page);
     this.totalBytes += page.bytes;
+    this.noteBytes(page);
     return page;
+  }
+
+  /** The page was just used: it closes last among equals. */
+  private touch(page: ResidentPage): void {
+    page.lastUsed = ++this.clock;
+    this.byUse.delete(page);
+    this.byUse.add(page);
+  }
+
+  /** Files the page among those bigger than the budget, or takes it out. */
+  private noteBytes(page: ResidentPage): void {
+    if (page.bytes > this.policy.budgetBytes) this.overBudget.add(page);
+    else this.overBudget.delete(page);
   }
 
   private measure(page: ResidentPage): void {
@@ -332,6 +355,7 @@ export class PageResidency {
     const bytes = PAGE_OVERHEAD_BYTES + parsed;
     this.totalBytes += bytes - page.bytes;
     page.bytes = bytes;
+    this.noteBytes(page);
   }
 
   private expectedBytes(owner: object, pageObjectNumber: PageObjectNumber): number {
@@ -350,6 +374,8 @@ export class PageResidency {
    * over it, and the spared page closes too. A budget of 0 keeps nothing.
    */
   private makeRoom(incoming: number): void {
+    // Nothing to close (sparing a page only lowers the count below).
+    if (this.totalBytes + incoming <= this.policy.budgetBytes) return;
     let spared = this.policy.budgetBytes > 0 ? this.lastToCloseOverBudget() : null;
     while (this.totalBytes - (spared?.bytes ?? 0) + incoming > this.policy.budgetBytes) {
       const victim = this.firstToClose(spared);
@@ -366,6 +392,13 @@ export class PageResidency {
 
   /** The page no job holds that closes first, other than `spared`. */
   private firstToClose(spared: ResidentPage | null): ResidentPage | null {
+    // The worst place is in no working set (views only list visible and near
+    // pages), and among such pages the least recently used closes first: the
+    // first one in use order, when there is one.
+    for (const page of this.byUse) {
+      if (page.refs > 0 || page === spared) continue;
+      if (this.placeOf(page) === ELSEWHERE) return page;
+    }
     let victim: ResidentPage | null = null;
     let victimPlace = ELSEWHERE;
     for (const owned of this.pages.values()) {
@@ -392,18 +425,15 @@ export class PageResidency {
   private lastToCloseOverBudget(): ResidentPage | null {
     let kept: ResidentPage | null = null;
     let keptPlace = ELSEWHERE;
-    for (const owned of this.pages.values()) {
-      for (const page of owned.values()) {
-        if (page.bytes <= this.policy.budgetBytes) continue;
-        const placed = this.placeOf(page);
-        const better =
-          !kept ||
-          placedBefore(placed, keptPlace) ||
-          (!placedBefore(keptPlace, placed) && page.lastUsed > kept.lastUsed);
-        if (better) {
-          kept = page;
-          keptPlace = placed;
-        }
+    for (const page of this.overBudget) {
+      const placed = this.placeOf(page);
+      const better =
+        !kept ||
+        placedBefore(placed, keptPlace) ||
+        (!placedBefore(keptPlace, placed) && page.lastUsed > kept.lastUsed);
+      if (better) {
+        kept = page;
+        keptPlace = placed;
       }
     }
     return kept;
@@ -437,6 +467,8 @@ export class PageResidency {
     const owned = this.pages.get(page.owner);
     owned?.delete(page.pageObjectNumber);
     if (owned?.size === 0) this.pages.delete(page.owner);
+    this.byUse.delete(page);
+    this.overBudget.delete(page);
     this.totalBytes -= page.bytes;
     if (this.totalBytes <= 0) this.disarmTimer();
   }

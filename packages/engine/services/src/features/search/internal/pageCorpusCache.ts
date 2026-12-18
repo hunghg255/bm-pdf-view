@@ -1,10 +1,7 @@
 import type { FoldedText, PageObjectNumber, PageTextSnapshot } from '@bm-pdf-view/engine-core/runtime';
 import { foldText } from '@bm-pdf-view/engine-core/runtime';
-import type { PdfRuntimeModule } from '@bm-pdf-view/engine-runtime';
 
 import type { DocumentSession } from '../../../document-session/DocumentSession';
-import type { Slices } from '../../../shared/slices';
-import { PageTextReader } from '../../text/PageTextReader';
 
 export interface PageCorpus {
   /** Default-fold (`{}`) corpus; `folded.original` is `snapshot.text`. */
@@ -20,6 +17,8 @@ export interface PageCorpus {
 interface PageCorpusEntry extends PageCorpus {
   /** The session mutation sequence the entry was built at. */
   seq: number;
+  /** What it holds in memory, about (see {@link entryBytes}). */
+  bytes: number;
 }
 
 /**
@@ -34,43 +33,77 @@ interface PageCorpusEntry extends PageCorpus {
  * the pages actually re-read after that pay the re-extraction — untouched
  * cache entries for other pages are refreshed lazily as they're revisited.
  *
- * Capped: search touches every page of arbitrarily large documents, so
- * entries evict in insertion order past `MAX_CACHED_PAGES` (text of ~500
- * pages ≈ a few MB — bounded regardless of document size).
+ * Capped in bytes: search touches every page of arbitrarily large
+ * documents, so entries evict in insertion order past `MAX_CACHED_BYTES`
+ * (bounded regardless of document size). A byte cap, not a page count:
+ * 512 pages, the count it replaced, made every new query on a longer
+ * document read all its text again (a page-sized cache under a front-to-back
+ * scan never hits), while a scanned page's entry is a few bytes and a dense
+ * table page's can be 100 KB.
  */
-const MAX_CACHED_PAGES = 512;
+const MAX_CACHED_BYTES = 64 * 1024 * 1024;
 
-const cache = new WeakMap<DocumentSession, Map<PageObjectNumber, PageCorpusEntry>>();
+interface SessionCorpus {
+  readonly pages: Map<PageObjectNumber, PageCorpusEntry>;
+  bytes: number;
+}
 
-export async function acquirePageCorpus(
-  runtime: PdfRuntimeModule,
+const cache = new WeakMap<DocumentSession, SessionCorpus>();
+
+/** The page's corpus when it is cached for the document as it reads now. */
+export function cachedPageCorpus(
   session: DocumentSession,
   pageObjectNumber: PageObjectNumber,
-  signal: AbortSignal,
-  slices: Slices,
-): Promise<PageCorpus> {
-  const seq = session.cacheSeq();
-  let pages = cache.get(session);
-  if (!pages) {
-    pages = new Map();
-    cache.set(session, pages);
+): PageCorpus | null {
+  const hit = cache.get(session)?.pages.get(pageObjectNumber);
+  return hit && hit.seq === session.cacheSeq() ? hit : null;
+}
+
+/**
+ * Folds the page's text and caches it as the page's corpus, for `seq`: the
+ * session's {@link DocumentSession.cacheSeq} from before the text was read.
+ */
+export function storePageCorpus(
+  session: DocumentSession,
+  pageObjectNumber: PageObjectNumber,
+  seq: number,
+  snapshot: PageTextSnapshot,
+): PageCorpus {
+  let corpus = cache.get(session);
+  if (!corpus) {
+    corpus = { pages: new Map(), bytes: 0 };
+    cache.set(session, corpus);
   }
+  const folded = foldText(snapshot.text);
+  const entry: PageCorpusEntry = {
+    seq,
+    folded,
+    snapshot,
+    bytes: entryBytes(snapshot, folded),
+  };
 
-  const hit = pages.get(pageObjectNumber);
-  if (hit && hit.seq === seq) return hit;
-
-  const snapshot = await new PageTextReader(runtime, session).read(
-    pageObjectNumber,
-    signal,
-    slices,
-  );
-  const entry: PageCorpusEntry = { seq, folded: foldText(snapshot.text), snapshot };
-
-  pages.delete(pageObjectNumber); // re-insert = most recently used
+  const { pages } = corpus;
+  const previous = pages.get(pageObjectNumber);
+  if (previous) {
+    pages.delete(pageObjectNumber); // re-insert = most recently used
+    corpus.bytes -= previous.bytes;
+  }
   pages.set(pageObjectNumber, entry);
-  if (pages.size > MAX_CACHED_PAGES) {
-    const oldest = pages.keys().next().value;
-    if (oldest !== undefined) pages.delete(oldest);
+  corpus.bytes += entry.bytes;
+  for (const [oldest, old] of pages) {
+    if (corpus.bytes <= MAX_CACHED_BYTES || oldest === pageObjectNumber) break;
+    pages.delete(oldest);
+    corpus.bytes -= old.bytes;
   }
   return entry;
+}
+
+/** About what an entry holds in memory: its strings, the fold map, the anchors. */
+function entryBytes(snapshot: PageTextSnapshot, folded: FoldedText): number {
+  return (
+    256 +
+    2 * (snapshot.text.length + folded.folded.length) +
+    folded.map.byteLength +
+    32 * (snapshot.charMap?.length ?? 0)
+  );
 }

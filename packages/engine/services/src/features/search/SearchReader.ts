@@ -1,6 +1,9 @@
 import type {
+  PageGeometrySnapshot,
+  PageObjectNumber,
   PdfCoordinates,
   SearchMatch,
+  SearchQuery,
   SearchScanRequest,
   SearchSlice,
   TextRange,
@@ -24,8 +27,14 @@ import type { PdfRuntimeModule } from '@bm-pdf-view/engine-runtime';
 import type { DocumentSession } from '../../document-session/DocumentSession';
 import { throwIfAborted } from '../../shared/abort';
 import { SliceTimer, type Slices } from '../../shared/slices';
-import { PageGeometryReader } from '../geometry/PageGeometryReader';
-import { acquirePageCorpus } from './internal/pageCorpusCache';
+import { PageGeometryReader, readPageGeometry } from '../geometry/PageGeometryReader';
+import { readPageText } from '../text/PageTextReader';
+import { withTextPage } from '../text/withTextPage';
+import {
+  cachedPageCorpus,
+  storePageCorpus,
+  type PageCorpus,
+} from './internal/pageCorpusCache';
 import { decodeSearchCursor, encodeSearchCursor, searchQueryKey } from './internal/searchCursor';
 
 /**
@@ -131,47 +140,47 @@ export class SearchReader {
       if (timer.due) await timer.pause();
       throwIfAborted(signal);
       const pageObjectNumber = order[scanned].pageObjectNumber;
-      const corpus = await acquirePageCorpus(
-        this.runtime,
-        this.session,
-        pageObjectNumber,
-        signal,
-        slices,
-      );
-
-      const text = corpus.snapshot.text;
-      let ranges: TextRange[];
-      if (query.regex) {
-        ranges = matchRegex(text, query);
-      } else if (query.matchCase || query.matchDiacritics || query.ignoreWhitespace) {
-        // Non-default fold options: re-fold the cached raw text per query.
-        ranges = matchLiteral(foldText(text, foldOptionsFor(query)), query);
+      const hit = cachedPageCorpus(this.session, pageObjectNumber);
+      if (hit) {
+        const ranges = matchCorpus(hit, query);
+        if (ranges.length > 0) {
+          const geometry = await new PageGeometryReader(this.runtime, this.session).read(
+            pageObjectNumber,
+            signal,
+            slices,
+          );
+          pushMatches(matches, pageObjectNumber, hit, ranges, geometry, snippets);
+        }
       } else {
-        ranges = matchLiteral(corpus.folded, query);
-      }
-
-      if (ranges.length > 0) {
-        const geometry = await new PageGeometryReader(this.runtime, this.session).read(
+        // One text page serves the page's text and, when it matches, its
+        // geometry: opening a text page is the costly part of both reads.
+        const readAt = this.session.cacheSeq();
+        await withTextPage(
+          this.runtime,
+          this.session,
           pageObjectNumber,
           signal,
           slices,
+          async (textPagePtr) => {
+            const corpus = storePageCorpus(
+              this.session,
+              pageObjectNumber,
+              readAt,
+              readPageText(this.runtime, textPagePtr, pageObjectNumber),
+            );
+            const ranges = matchCorpus(corpus, query);
+            if (ranges.length === 0) return;
+            throwIfAborted(signal);
+            const geometry = await readPageGeometry(
+              this.runtime,
+              textPagePtr,
+              pageObjectNumber,
+              signal,
+              slices,
+            );
+            pushMatches(matches, pageObjectNumber, corpus, ranges, geometry, snippets);
+          },
         );
-        // One canonical layout per page, shared by every match on it.
-        const layout = createPdfTextLayout(geometry);
-        for (const range of ranges) {
-          // Match ranges are text-space (string offsets); the hit and the
-          // layout speak character space. Convert exactly once, here — the
-          // biased range helper keeps zero-width characters adjacent to the
-          // match outside it on both sides. Snippets are built from the text.
-          const chars = charRangeForTextOffsets(corpus.snapshot, range);
-          matches.push({
-            page: toPageRef(pageObjectNumber),
-            start: chars.start,
-            count: chars.count,
-            segments: layout.segments(chars),
-            ...(snippets ? { snippet: buildSnippet(text, range) } : {}),
-          });
-        }
       }
 
       scanned++;
@@ -185,6 +194,45 @@ export class SearchReader {
       pagesSearched: scanned,
       pageCount,
     };
+  }
+}
+
+/** The page's matches, as text ranges. */
+function matchCorpus(corpus: PageCorpus, query: SearchQuery): TextRange[] {
+  const text = corpus.snapshot.text;
+  if (query.regex) return matchRegex(text, query);
+  if (query.matchCase || query.matchDiacritics || query.ignoreWhitespace) {
+    // Non-default fold options: re-fold the cached raw text per query.
+    return matchLiteral(foldText(text, foldOptionsFor(query)), query);
+  }
+  return matchLiteral(corpus.folded, query);
+}
+
+/** Anchors a page's matches on its geometry, onto `matches`. */
+function pushMatches(
+  matches: SearchMatch<PdfCoordinates>[],
+  pageObjectNumber: PageObjectNumber,
+  corpus: PageCorpus,
+  ranges: readonly TextRange[],
+  geometry: PageGeometrySnapshot<PdfCoordinates>,
+  snippets: boolean,
+): void {
+  const text = corpus.snapshot.text;
+  // One canonical layout per page, shared by every match on it.
+  const layout = createPdfTextLayout(geometry);
+  for (const range of ranges) {
+    // Match ranges are text-space (string offsets); the hit and the
+    // layout speak character space. Convert exactly once, here — the
+    // biased range helper keeps zero-width characters adjacent to the
+    // match outside it on both sides. Snippets are built from the text.
+    const chars = charRangeForTextOffsets(corpus.snapshot, range);
+    matches.push({
+      page: toPageRef(pageObjectNumber),
+      start: chars.start,
+      count: chars.count,
+      segments: layout.segments(chars),
+      ...(snippets ? { snippet: buildSnippet(text, range) } : {}),
+    });
   }
 }
 
