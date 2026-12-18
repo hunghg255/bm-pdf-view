@@ -443,3 +443,66 @@ top inside each runtime (0-255, 0 = symmetric). Worst over 3 pages at 1x,
 0.2x and 0.1x: stock 3.6.0 runtime 238, round 1 runtime 238, round 2 143.
 JPEG pages render identically between round 1 and round 2. Details in
 [native/pdfium/bm/README.md](../native/pdfium/bm/README.md).
+
+## Algorithmic audit — core and features
+
+An audit of how the kernel and the feature plugins (annotations, forms,
+search, selection, redaction) scale with the document: 10,000 pages,
+20,000 annotations, 40,000 form widgets, 50,000 search hits, 20,000
+characters a page. Each suspect was measured at scale before it was changed;
+only the fixes below, which measured faster and change no result, were kept.
+Measured 2026-12-18 on the same 4-core VM, shared with other jobs; each
+number is the median of 5 to 41 runs, before and after on the same machine.
+
+| where | what grew | before | after | 20,000-scale numbers |
+|---|---|---|---|---|
+| `core/main` `page-of.ts` `findPage` (every `ctx.getPage(ref)`) | lookup by ref | O(P) | O(1) | 179.5 µs to 0.22 µs a lookup at 10,000 pages |
+| `plugins/annotation` `sync/records.ts` predict, `undoOf`; `services/staging.ts` covered deletes | a change of D ops over N records | O(D·N) | O(N + D·page) | deleting 1,000 of 20,000: staging 12.5 s to 23 ms, view replay 9.9 s to 13 ms |
+| `plugins/annotation` `sync/records.ts` `put`/`drop` | one confirmed edit | O(N), object spread | O(N), copy through `order` | 9.4 ms to 2.3 ms |
+| `plugins/annotation` `read/view.ts` page grouping | a hover or selection | O(N) | O(records on screen) | 2.5 ms to 0.012 ms; after an edit 20.8 to 7.0 ms |
+| `plugins/annotation` `read/annotations.ts` lists; `plugins/redaction` `read/pending.ts` count | every page's list after a hover; the count each store change | O(P·N); O(P) | O(P); O(1) | 21.1 s to 2.5 ms; 2.8 ms to 0.001 ms |
+| `core/annotation` `hit.ts` `paintOrder`, `snap.ts` | each pointer move | O(N) | O(page) | cursor 0.90 to 0.007 ms; drag 1.01 to 0.014 ms |
+| `core/annotation` `group.ts`, `update/marquee.ts` | a marquee or a group read of S records | O(S·N) | O(N + S) once per records | marquee taking 200: 236 ms to 0.2 ms |
+| `core/annotation` `links.ts` `linkChildrenOf` | deleting S selected | O(S·N) | O(N + S) | 1,000 selected: 872 ms to 14 ms |
+| `plugins/form` `model.ts` value set | one value set over F fields, W widgets | O(F + W) re-index | O(F + W) copy, no re-index | 37.3 ms to 1.6 ms |
+| `plugins/form` `model.ts` `pageWidgetsOf`, `shownWidgetsOf` | mounting P pages | O(P·W) | O(P + W) | 10,000 pages: 5,654 ms to 24 ms |
+| `plugins/form` `read/fill-items.ts` | the fill items of P pages | O(P·F) | O(P + F) | 2,000 pages: 1,449 ms to 8 ms; value set + 8 pages 11.1 to 4.2 ms |
+| `plugins/selection` `controller.ts` | a drag over S pages of C characters | O(S·C) a move | O(C) a move | 30 pages of 20,000: 27.7 ms to 0.86 ms a move |
+| `plugins/search` `model.ts` `appendHits` | k hits a page in one slice | O(k²) | O(k) | 50,000 hits, 500 a page: 56 ms to 12-15 ms the whole search |
+| `plugins/search` `model.ts` `appendHits` | a search of H hits in S slices | O(S·H), spreads | O(S·H), `concat` | 50,000 hits: 60 ms to 28-35 ms; 200,000: 803 to 317-420 ms |
+| `plugins/search` `listPagesWithHits` | each read | O(P) | O(1) while hits hold | 0.24 ms to ~0 at 10,000 pages |
+
+How the gains are had, in short: indexes built once per immutable value and
+kept in a `WeakMap` keyed by it (page lists by object number, records and
+widgets by page, groups and links by parent), a mirror option
+(`predictAll`) that replays a run of pending ops on one copy of the records,
+and lists that keep their array while their contents are the same objects,
+so the memos behind them hold.
+
+Reproduce with `BIGO=1 pnpm vitest run test/perf --silent=false` in
+`packages/core/main`, `packages/plugins/annotation`, `packages/plugins/form`,
+`packages/plugins/search`, `packages/plugins/selection` and
+`packages/plugins/redaction` (skipped in the normal test run). "Before" is
+the same test run on `main` before these commits.
+
+Examined and fine: the store's change stream (each change runs every
+subscriber once, and each compares its selection), the memo helpers, event
+fan-out, the page mirrors (bounded by their LRU), the mirror's view memo,
+search cancellation (a new search supersedes the old one), the per-line
+hit test of text selection, `getField` in the script world (a `Map`), link
+and measurement reads (per page, memoized).
+
+Left as they are:
+
+- A form value set re-runs every calculation in `/CO` order, and each run
+  hands every field to the script sandbox: O(calculations × fields) per
+  commit, dominated by that hand-over. It needs the sandbox to keep the
+  fields between runs.
+- The search state copies its hit list for each slice it appends (O(S·H)
+  over a search). Readers compare the list by reference, so it cannot grow
+  in place without another list type.
+- The annotation view rebuilds its record map on each change of the records
+  (O(N), about 5 ms at 20,000), and the form keeps a full copy of its field
+  and widget lists on each event. Both are copies, not searches.
+- The form's tab order is read again on each value set (O(W), 4-7 ms at
+  40,000 widgets; it lives in the engine core).
