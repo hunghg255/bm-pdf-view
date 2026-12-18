@@ -98,7 +98,10 @@ function fakeAnnotation(
         toolDefaults = { ...toolDefaults, ...changes };
       }),
     },
-    list: ({ pages: [page] }: { pages: [{ objectNumber: number }] }) => {
+    list: (filter?: { pages: [{ objectNumber: number }] }) => {
+      // Every annotation: the same array until `setRaws`, as the plane's own list is.
+      if (!filter) return raws;
+      const [page] = filter.pages;
       let list = lists.get(page.objectNumber);
       if (!list) {
         list = raws.filter((raw) => raw.ref.page.objectNumber === page.objectNumber);

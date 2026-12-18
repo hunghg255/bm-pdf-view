@@ -58,6 +58,7 @@ export {
   isOnTextBox,
   paintedOf,
   type Target,
+  idsOnPage,
 } from './hit';
 // Rich text run algebra (pure): what the editor binding and the plugin's
 // selection styling compute with.

@@ -115,6 +115,16 @@ describe('reads', () => {
     expect(harness.capability.list({ pages: [toPageRef(99)] })).toEqual([]);
   });
 
+  it('a list stays the same array while its annotations do: a selection changes none', async () => {
+    const harness = annotationHarness();
+    await harness.load([square(20), square(21)]);
+    const page = harness.capability.list({ pages: [PAGE] });
+    const all = harness.capability.list();
+    harness.capability.selection.select([ref(20)]);
+    expect(harness.capability.list({ pages: [PAGE] })).toBe(page);
+    expect(harness.capability.list()).toBe(all);
+  });
+
   it('getAt returns the record at a point, by ref or index, and null off it or off the document', async () => {
     const harness = annotationHarness();
     await harness.load([square(20)]);

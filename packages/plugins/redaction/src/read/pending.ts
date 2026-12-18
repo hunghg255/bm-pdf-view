@@ -41,7 +41,7 @@ export const markOf = (record: RedactDTO, pageIndex: number): RedactionMark => (
 });
 
 export function createPendingReads(
-  ctx: Pick<RedactionContext, 'getPage'>,
+  ctx: Pick<RedactionContext, 'getPage' | 'document'>,
   { store, siblings }: Pick<RedactionServices, 'store' | 'siblings'>,
 ) {
   const { pages, pageIndexOf } = store;
@@ -62,9 +62,27 @@ export function createPendingReads(
     },
   );
 
-  /** The whole document's marks, the same array while no page's marks changed. */
+  /**
+   * The whole document's marks, page by page in display order: read again only when the
+   * annotations or the pages change, and then from the pages that hold a mark. Asking every
+   * page would cost a call per page for each read, and the count is read on every change.
+   */
+  const marksByPage = memo(
+    () => [annotation.list(), ctx.document()?.pages] as const,
+    (records, layouts): readonly (readonly RedactionMark[])[] => {
+      const marked = new Set<number>();
+      for (const record of records) {
+        if (record.subtype === 'redact') marked.add(record.page.objectNumber);
+      }
+      if (marked.size === 0) return [];
+      return (layouts ?? []).flatMap((layout) =>
+        marked.has(layout.ref.objectNumber) ? [marksOn(layout.ref.objectNumber)] : [],
+      );
+    },
+  );
+  /** The same array while no page's marks changed. */
   const allMarks = memo(
-    () => pages().map((page) => marksOn(page.objectNumber)),
+    () => marksByPage(),
     (...perPage: (readonly RedactionMark[])[]): readonly RedactionMark[] =>
       perPage.some((marks) => marks.length) ? perPage.flat() : EMPTY,
   );

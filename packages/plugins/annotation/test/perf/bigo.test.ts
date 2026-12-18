@@ -243,3 +243,44 @@ describe.skipIf(!process.env['BIGO'])('annotation delete-key scaling', () => {
     }, 300_000);
   }
 });
+
+describe.skipIf(!process.env['BIGO'])('annotation list scaling', () => {
+  for (const [count, pages] of [
+    [1_000, 500],
+    [20_000, 10_000],
+  ] as const) {
+    it(`every page's list after a hover, ${count} annotations on ${pages} pages`, async () => {
+      const { createAnnotationReads } = await import('../../src/read/annotations');
+      const records = recordsOf(count, pages);
+      const vector = {};
+      let session = initialSession;
+      const ctx = {
+        state: { get: () => ({ vector, session }) },
+        doc: undefined,
+        document: () => null,
+      } as never;
+      const mirror = { get: () => records, view: () => records } as never;
+      const lending = { lender: () => null, records: () => null, owns: () => false } as never;
+      const view = createView(ctx, mirror, lending);
+      const reads = createAnnotationReads(
+        { getPage: (page: { objectNumber: number } | number) => ({ ref: toPageRef(typeof page === 'number' ? page : page.objectNumber) }) } as never,
+        { store: { model: view.model }, records: mirror, lending } as never,
+      );
+      const refs = Array.from({ length: pages }, (_, i) => toPageRef(1000 + i));
+      // What reading every page's list costs, as the redaction plugin's count does.
+      const everyPage = () => {
+        let total = 0;
+        for (const page of refs) total += reads.api.list({ pages: [page] }).length;
+        return total;
+      };
+      expect(everyPage()).toBe(count);
+      const hover = time(5, (run) => {
+        session = { ...session, hovered: records.order[run]! };
+        everyPage();
+      });
+      console.log(
+        `[bigo] list of every page after a hover N=${count} P=${pages}: ${hover.toFixed(2)} ms`,
+      );
+    }, 600_000);
+  }
+});

@@ -1,5 +1,6 @@
 import { PluginError } from '@bm-pdf-view/core';
 import {
+  idsOnPage,
   isEditableByHand,
   isMovable as isMovableRecord,
   type ModelAnnotation,
@@ -66,22 +67,32 @@ export function createAnnotationReads(
   const annotationsOf = (records: readonly ModelAnnotation[]): Annotation[] =>
     records.map((record) => record.annotation);
 
-  // Unfiltered and one-page lists are what layers subscribe to: memoized per model.
-  let listMemo: { model: Model; v: readonly Annotation[] } | null = null;
-  const pageListMemo = new Map<number, { model: Model; v: readonly Annotation[] }>();
+  // Unfiltered and one-page lists are what layers subscribe to: memoized per set of records
+  // (a hover or a selection changes the model, not the records), and the same array while
+  // the annotations in it are the same ones (an edit on another page keeps this page's).
+  let listMemo: { byId: Model['byId']; v: readonly Annotation[] } | null = null;
+  const pageListMemo = new Map<number, { byId: Model['byId']; v: readonly Annotation[] }>();
   const list = (filter?: AnnotationFilter): readonly Annotation[] => {
     const model = store.model();
     if (!filter || (!filter.pages && filter.subtype === undefined)) {
-      if (listMemo?.model !== model) listMemo = { model, v: annotationsOf(listAnnots()) };
+      if (listMemo?.byId !== model.byId) {
+        const fresh = annotationsOf(listAnnots());
+        listMemo = { byId: model.byId, v: listMemo && sameItems(listMemo.v, fresh) ? listMemo.v : fresh };
+      }
       return listMemo.v;
     }
     const page = filter.pages?.length === 1 ? ctx.getPage(filter.pages[0]!) : null;
     if (page && filter.subtype === undefined) {
       const pageObjectNumber = page.ref.objectNumber;
       const hit = pageListMemo.get(pageObjectNumber);
-      if (hit?.model === model) return hit.v;
-      const pageList = annotationsOf(listAnnots(filter));
-      pageListMemo.set(pageObjectNumber, { model, v: pageList });
+      if (hit?.byId === model.byId) return hit.v;
+      // The page's own records, read off the page index: not a walk over the document.
+      const fresh: Annotation[] = [];
+      for (const id of idsOnPage(model, pageObjectNumber)) {
+        if (!lending.owns(id)) fresh.push(model.byId[id]!.annotation);
+      }
+      const pageList = hit && sameItems(hit.v, fresh) ? hit.v : fresh;
+      pageListMemo.set(pageObjectNumber, { byId: model.byId, v: pageList });
       return pageList;
     }
     return annotationsOf(listAnnots(filter));
@@ -162,3 +173,6 @@ export function createAnnotationReads(
 }
 
 export type AnnotationReads = ReturnType<typeof createAnnotationReads>;
+
+const sameItems = (left: readonly unknown[], right: readonly unknown[]): boolean =>
+  left.length === right.length && left.every((item, at) => item === right[at]);
