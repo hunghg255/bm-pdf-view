@@ -276,7 +276,7 @@ export function createView(
             : predictedRecord(stored, truth, key in vector);
       }
       // The document's order, then the records this session created, then the lent ones.
-      const order = [...shown.order];
+      const order = shown.order.slice();
       const lender = lending.lender();
       if (lentRecords && lender) {
         const confirmed = confirmedByKey(lentRecords.confirmed);
@@ -287,25 +287,34 @@ export function createView(
           order.push(key);
         }
       }
-      return { byId, order };
+      // The order as it was while the same records are in it (an edit moves none): the page
+      // index below is built again only when one comes, goes or moves.
+      const previous = lastOrder;
+      lastOrder = previous && sameItems(previous, order) ? previous : order;
+      return { byId, order: lastOrder };
     },
   );
+  let lastOrder: Id[] | null = null;
 
   const model = memo(
     () => [ctx.state.get().session, view()] as const,
     (session, current): Model => ({ ...session, ...current }),
   );
 
-  /** Each page's records in paint order, grouped once per model. */
-  const recordsByPage = memo(
-    () => [model()] as const,
-    (whole) => {
-      const pages = new Map<number, ModelAnnotation[]>();
-      for (const id of whole.order) {
-        const record = whole.byId[id]!;
-        const list = pages.get(record.annotation.page.objectNumber);
-        if (list) list.push(record);
-        else pages.set(record.annotation.page.objectNumber, [record]);
+  /**
+   * Each page's record ids in paint order, grouped once per order. A record stays on its page
+   * for life (its key names it), so a hover or an edit regroups nothing.
+   */
+  const idsByPage = memo(
+    () => [view().order] as const,
+    (order) => {
+      const { byId } = view();
+      const pages = new Map<number, Id[]>();
+      for (const id of order) {
+        const page = byId[id]!.annotation.page.objectNumber;
+        const list = pages.get(page);
+        if (list) list.push(id);
+        else pages.set(page, [id]);
       }
       return pages;
     },
@@ -323,7 +332,8 @@ export function createView(
     const whole = model();
     const cached = pageSlices.get(pageObjectNumber);
     if (cached?.whole === whole) return cached.model;
-    const records = recordsByPage().get(pageObjectNumber) ?? NO_RECORDS;
+    const ids = idsByPage().get(pageObjectNumber);
+    const records = ids ? ids.map((id) => whole.byId[id]!) : NO_RECORDS;
     const onPage = (id: Id) => whole.byId[id]?.annotation.page.objectNumber === pageObjectNumber;
     const draft = whole.draft;
     const parts: PageParts = {

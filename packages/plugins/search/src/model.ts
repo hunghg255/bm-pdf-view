@@ -60,14 +60,21 @@ export function appendHits(
 ): SearchModel {
   const progress = sameProgress(state.progress, slice) ? state.progress : slice;
   if (hits.length === 0) return progress === state.progress ? state : { ...state, progress };
-  const hitsByPage: Record<number, readonly SearchHit[]> = { ...state.hitsByPage };
+  // The slice's hits by page first: a page's array is copied once per slice, not once per hit.
+  const gained = new Map<number, SearchHit[]>();
   for (const hit of hits) {
-    const pageObjectNumber = hit.page.objectNumber;
-    hitsByPage[pageObjectNumber] = [...(hitsByPage[pageObjectNumber] ?? []), hit];
+    const list = gained.get(hit.page.objectNumber);
+    if (list) list.push(hit);
+    else gained.set(hit.page.objectNumber, [hit]);
+  }
+  const hitsByPage: Record<number, readonly SearchHit[]> = { ...state.hitsByPage };
+  for (const [pageObjectNumber, list] of gained) {
+    const had = hitsByPage[pageObjectNumber];
+    hitsByPage[pageObjectNumber] = had ? had.concat(list) : list;
   }
   return {
     ...state,
-    hits: [...state.hits, ...hits],
+    hits: state.hits.concat(hits),
     hitsByPage,
     activeHitIndex: state.activeHitIndex === -1 ? 0 : state.activeHitIndex,
     progress,

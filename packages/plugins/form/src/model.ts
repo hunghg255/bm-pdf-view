@@ -126,13 +126,27 @@ export const pictureVersionOf = (index: FieldIndex, annotObjectNumber: number): 
 export function upsertFields(index: FieldIndex, fields: readonly FormField[]): FieldIndex {
   if (!index.snapshot || fields.length === 0) return index;
   const next = index.snapshot.fields.slice();
+  // Whether every field replaced one with the same name and widgets: then every lookup
+  // still finds what it found, and the form needn't be indexed again (a value set).
+  let sameLookups = true;
   for (const field of fields) {
     const position = index.byKey[fieldKeyOf(field)];
-    if (position === undefined) next.push(field);
-    else next[position] = field;
+    if (position === undefined) {
+      next.push(field);
+      sameLookups = false;
+    } else {
+      sameLookups &&= sameNameAndWidgets(next[position]!, field);
+      next[position] = field;
+    }
   }
-  return reindex(index, { ...index.snapshot, fields: next });
+  const snapshot = { ...index.snapshot, fields: next };
+  return sameLookups ? { ...index, snapshot } : reindex(index, snapshot);
 }
+
+const sameNameAndWidgets = (left: FormField, right: FormField): boolean =>
+  left.name === right.name &&
+  left.widgets.length === right.widgets.length &&
+  left.widgets.every((widget, at) => widget.objectNumber === right.widgets[at]!.objectNumber);
 
 const widgetNumber = (widget: WidgetAnnotation): number =>
   widget.ref.kind === 'objectNumber' ? widget.ref.objectNumber : 0;
@@ -141,11 +155,17 @@ const widgetNumber = (widget: WidgetAnnotation): number =>
 export function upsertWidgets(index: FieldIndex, rows: readonly WidgetAnnotation[]): FieldIndex {
   if (!index.snapshot || rows.length === 0) return index;
   const incoming = new Map(rows.map((row) => [widgetNumber(row), row]));
+  const numbered = incoming.size === rows.length && !incoming.has(0);
   const next = index.snapshot.widgets.map((row) => {
     const replaced = incoming.get(widgetNumber(row));
     if (replaced) incoming.delete(widgetNumber(row));
     return replaced ?? row;
   });
+  // Rows that each took the place of the row with their number: every row is where it was,
+  // under the number it had, so the index needn't be built again (a value set redraws rows).
+  if (numbered && incoming.size === 0) {
+    return { ...index, snapshot: { ...index.snapshot, widgets: next } };
+  }
   return reindex(index, { ...index.snapshot, widgets: [...next, ...incoming.values()] });
 }
 
@@ -223,9 +243,7 @@ function withRedrawnPictures(index: FieldIndex, redrawn: readonly PlacedWidget[]
   for (const widget of redrawn) {
     if (widget.objectNumber) numbers.add(widget.objectNumber);
     else if (widget.page) {
-      for (const row of index.snapshot?.widgets ?? []) {
-        if (row.page.objectNumber === widget.page.objectNumber) numbers.add(widgetNumber(row));
-      }
+      for (const row of rowsOnPage(index, widget.page.objectNumber)) numbers.add(widgetNumber(row));
     }
   }
   if (numbers.size === 0) return index;
@@ -484,11 +502,37 @@ export function withTakesImageRead(index: FieldIndex, field: FormField | null): 
   return takesImage === held.takesImage ? index : upsertFields(index, [{ ...held, takesImage }]);
 }
 
+/** Each page's widget rows in the form's order, grouped once per list of rows. */
+const rowsByPage = new WeakMap<readonly WidgetAnnotation[], Map<number, WidgetAnnotation[]>>();
+
+const NO_ROWS: readonly WidgetAnnotation[] = Object.freeze([]);
+
+/**
+ * One page's widget rows, in the order the form lists them. The form's rows are grouped by
+ * page once, when a page first reads them after they changed: a page that mounts reads its
+ * own rows, not every row of the document.
+ */
+export function rowsOnPage(index: FieldIndex, pageObjectNumber: number): readonly WidgetAnnotation[] {
+  const rows = index.snapshot?.widgets;
+  if (!rows) return NO_ROWS;
+  let pages = rowsByPage.get(rows);
+  if (!pages) {
+    pages = new Map();
+    for (const row of rows) {
+      const list = pages.get(row.page.objectNumber);
+      if (list) list.push(row);
+      else pages.set(row.page.objectNumber, [row]);
+    }
+    rowsByPage.set(rows, pages);
+  }
+  return pages.get(pageObjectNumber) ?? NO_ROWS;
+}
+
 /** The widgets one page shows, from the form's widget rows. */
 export function pageWidgetsOf(index: FieldIndex, pageObjectNumber: number): PageWidgets {
   const widgets: Record<number, PageWidget> = {};
-  for (const row of index.snapshot?.widgets ?? []) {
-    if (row.page.objectNumber !== pageObjectNumber || row.ref.kind !== 'objectNumber') continue;
+  for (const row of rowsOnPage(index, pageObjectNumber)) {
+    if (row.ref.kind !== 'objectNumber') continue;
     if (!shownOnScreen(row)) continue;
     widgets[row.ref.objectNumber] = {
       ref: row.ref,
@@ -541,8 +585,8 @@ export function shownWidgetsOf(
   lookOf: WidgetLookOf = () => AT_REST,
 ): ShownWidget[] {
   const shown: ShownWidget[] = [];
-  for (const row of index.snapshot?.widgets ?? []) {
-    if (row.page.objectNumber !== pageObjectNumber || !shownOnScreen(row)) continue;
+  for (const row of rowsOnPage(index, pageObjectNumber)) {
+    if (!shownOnScreen(row)) continue;
     shown.push({
       ref: row.ref,
       ...placeOf(row),

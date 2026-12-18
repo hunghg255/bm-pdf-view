@@ -69,6 +69,17 @@ export const NO_RECORDS: AnnotationRecords = { byKey: {}, order: [] };
 /* ── pure updates of the records ─────────────────────────────────────────── */
 
 /**
+ * A writable copy of `byKey`. Every key is in `order`, and walking it is
+ * several times faster than spreading an object of thousands of keys, whose
+ * keys V8 has to enumerate first.
+ */
+function copyByKey(records: AnnotationRecords): Record<string, AnnotationRecord> {
+  const byKey: Record<string, AnnotationRecord> = {};
+  for (const key of records.order) byKey[key] = records.byKey[key]!;
+  return byKey;
+}
+
+/**
  * Add or replace these records, advancing their appearance version when
  * `bump` is set. A record keeps its key for life (an annotation's ref is its
  * name for life), so a replaced record keeps its place.
@@ -79,7 +90,7 @@ function put(
   bump: boolean,
 ): AnnotationRecords {
   if (!dtos.length) return records;
-  const byKey = { ...records.byKey };
+  const byKey = copyByKey(records);
   const added: string[] = [];
   for (const dto of dtos) {
     const key = annotationKey(dto.ref);
@@ -94,9 +105,118 @@ function drop(records: AnnotationRecords, keys: readonly string[]): AnnotationRe
   const present = keys.filter((key) => key in records.byKey);
   if (!present.length) return records;
   const gone = new Set(present);
-  const byKey = { ...records.byKey };
-  for (const key of present) delete byKey[key];
-  return { byKey, order: records.order.filter((key) => !gone.has(key)) };
+  const byKey: Record<string, AnnotationRecord> = {};
+  const order: string[] = [];
+  for (const key of records.order) {
+    if (gone.has(key)) continue;
+    byKey[key] = records.byKey[key]!;
+    order.push(key);
+  }
+  return { byKey, order };
+}
+
+/**
+ * The records changed op by op, for a run of ops (a change that deletes or
+ * moves hundreds of annotations, its undo): copied once on the first write and
+ * changed in place after it, with each page's keys indexed once, so a run of
+ * `D` ops over `N` records costs O(N + D·page) rather than O(D·N). `done()`
+ * returns exactly what the same updates made one at a time return: the
+ * records themselves when nothing changed.
+ */
+class RecordsDraft {
+  private base: AnnotationRecords;
+  private byKey: Record<string, AnnotationRecord> | null = null;
+  /** Keys new since `base`, in the order they came. */
+  private added: string[] = [];
+  /** Keys of `base.order` that went. */
+  private dropped = new Set<string>();
+  /** Each page's keys in drawing order, built when first asked for. */
+  private pages: Map<number, string[]> | null = null;
+
+  constructor(base: AnnotationRecords) {
+    this.base = base;
+  }
+
+  private get current(): Readonly<Record<string, AnnotationRecord>> {
+    return this.byKey ?? this.base.byKey;
+  }
+
+  get(key: string): AnnotationRecord | undefined {
+    return this.current[key];
+  }
+
+  has(key: string): boolean {
+    return key in this.current;
+  }
+
+  /** The page's annotations, in drawing order. */
+  onPage(page: number): Annotation[] {
+    if (!this.pages) {
+      const pages = new Map<number, string[]>();
+      const index = (key: string) => {
+        const at = this.current[key]!.dto.page.objectNumber;
+        const list = pages.get(at);
+        if (list) list.push(key);
+        else pages.set(at, [key]);
+      };
+      for (const key of this.base.order) if (!this.dropped.has(key)) index(key);
+      for (const key of this.added) index(key);
+      this.pages = pages;
+    }
+    return (this.pages.get(page) ?? []).map((key) => this.current[key]!.dto);
+  }
+
+  put(dtos: readonly Annotation[], bump: boolean): void {
+    if (!dtos.length) return;
+    this.byKey ??= copyByKey(this.base);
+    for (const dto of dtos) {
+      const key = annotationKey(dto.ref);
+      const previous = this.byKey[key];
+      if (!previous) {
+        this.added.push(key);
+        if (this.pages) {
+          const at = dto.page.objectNumber;
+          const list = this.pages.get(at);
+          if (list) list.push(key);
+          else this.pages.set(at, [key]);
+        }
+      }
+      this.byKey[key] = { dto, pictureVersion: (previous?.pictureVersion ?? 0) + (bump ? 1 : 0) };
+    }
+  }
+
+  drop(keys: readonly string[]): void {
+    const present = keys.filter((key) => this.has(key));
+    if (!present.length) return;
+    this.byKey ??= copyByKey(this.base);
+    for (const key of new Set(present)) {
+      const list = this.pages?.get(this.byKey[key]!.dto.page.objectNumber);
+      if (list) list.splice(list.indexOf(key), 1);
+      delete this.byKey[key];
+      const at = this.added.indexOf(key);
+      // One added since and dropped again leaves no trace; one of the base's leaves its place.
+      if (at >= 0) this.added.splice(at, 1);
+      else this.dropped.add(key);
+    }
+  }
+
+  done(): AnnotationRecords {
+    if (!this.byKey) return this.base;
+    const kept = this.dropped.size
+      ? this.base.order.filter((key) => !this.dropped.has(key))
+      : this.base.order;
+    const order = this.added.length ? [...kept, ...this.added] : kept;
+    return { byKey: this.byKey, order };
+  }
+
+  /** Go on from `records`, made by an update the draft has no in-place form of. */
+  reset(records: AnnotationRecords): void {
+    this.base = records;
+    this.byKey = null;
+    this.added = [];
+    this.dropped = new Set();
+    this.pages = null;
+  }
 }
 
 const keysOnPages = (records: AnnotationRecords, pages: readonly PageRef[]): string[] => {
@@ -325,12 +445,6 @@ function reorderedKeys(
   }
 }
 
-/** The page's annotations, in drawing order. */
-const annotationsOn = (records: AnnotationRecords, page: number): Annotation[] =>
-  records.order
-    .map((key) => records.byKey[key]!.dto)
-    .filter((dto) => dto.page.objectNumber === page);
-
 /**
  * One op of this session's pending changes, applied to the records as the
  * engine will apply it; `records.view()` replays them, in staging order, over
@@ -341,41 +455,70 @@ const annotationsOn = (records: AnnotationRecords, page: number): Annotation[] =
  * had until the answer brings a new one.
  */
 export function predictRecords(records: AnnotationRecords, op: PredictedOp): AnnotationRecords {
+  return predictAllRecords(records, [op]);
+}
+
+/** `predictRecords` over each op in turn, the records copied once for the whole run. */
+export function predictAllRecords(
+  records: AnnotationRecords,
+  ops: readonly PredictedOp[],
+): AnnotationRecords {
+  const draft = new RecordsDraft(records);
+  for (const op of ops) predictInto(draft, op);
+  return draft.done();
+}
+
+/** One op applied to a draft of the records (`predictRecords`). */
+function predictInto(draft: RecordsDraft, op: PredictedOp): void {
   switch (op.type) {
     case 'annotations.create': {
       // A create the engine names has no key to show it by until it answers.
-      if (op.objectNumber === undefined) return records;
+      if (op.objectNumber === undefined) return;
       const ref: AnnotationRef = {
         kind: 'objectNumber',
         page: op.page,
         objectNumber: op.objectNumber,
       };
-      if (annotationKey(ref) in records.byKey) return records;
+      if (draft.has(annotationKey(ref))) return;
+      let dto: Annotation;
       try {
-        return put(records, [annotationOfCreate(op.data, ref)], false);
+        dto = annotationOfCreate(op.data, ref);
       } catch {
-        return records;
+        return;
       }
+      draft.put([dto], false);
+      return;
     }
     case 'annotations.update': {
-      const stored = records.byKey[annotationKey(op.ref)];
-      if (!stored) return records;
+      const stored = draft.get(annotationKey(op.ref));
+      if (!stored) return;
       let dto: Annotation;
       try {
         dto = annotationAfter(stored.dto, op.patch);
       } catch {
-        return records;
+        return;
       }
-      return put(records, [dto], false);
+      draft.put([dto], false);
+      return;
     }
     case 'annotations.delete': {
       // What goes with it goes too: its replies and grouped parts, their popups.
-      const page = annotationsOn(records, op.ref.page.objectNumber);
-      return drop(
-        records,
-        deletedWith(page, op.ref).map((annotation) => annotationKey(annotation.ref)),
-      );
+      const page = draft.onPage(op.ref.page.objectNumber);
+      draft.drop(deletedWith(page, op.ref).map((annotation) => annotationKey(annotation.ref)));
+      return;
     }
+    default: {
+      // The rest move records within the order: made on the records as they are now.
+      const records = draft.done();
+      const next = predictInOrder(records, op);
+      if (next !== records) draft.reset(next);
+    }
+  }
+}
+
+/** The ops that place records in the order (`predictRecords`), on whole records. */
+function predictInOrder(records: AnnotationRecords, op: PredictedOp): AnnotationRecords {
+  switch (op.type) {
     case 'annotations.reorder': {
       const order = reorderedKeys(
         records,
@@ -396,7 +539,7 @@ export function predictRecords(records: AnnotationRecords, op: PredictedOp): Ann
         copy && !(annotationKey(copy.ref) in records.byKey) ? [{ copy, of }] : [],
       );
       if (!made.length) return records;
-      const byKey = { ...records.byKey };
+      const byKey = copyByKey(records);
       for (const { copy, of } of made) {
         byKey[annotationKey(copy.ref)] = { dto: copy, pictureVersion: 0, copyOf: of };
       }
@@ -415,8 +558,10 @@ export function predictRecords(records: AnnotationRecords, op: PredictedOp): Ann
       );
       const before = onPage[op.index];
       const at = before === undefined ? records.order.length : records.order.indexOf(before);
+      const byKey = copyByKey(records);
+      byKey[key] = { dto: op.annotation, pictureVersion: 0 };
       return {
-        byKey: { ...records.byKey, [key]: { dto: op.annotation, pictureVersion: 0 } },
+        byKey,
         order: [...records.order.slice(0, at), key, ...records.order.slice(at)],
       };
     }
@@ -426,7 +571,7 @@ export function predictRecords(records: AnnotationRecords, op: PredictedOp): Ann
 }
 
 /** What undoing one op looks like, over the records it applies to. */
-function undoOfOp(records: AnnotationRecords, op: ChangeOp): PredictedOp[] {
+function undoOfOp(draft: RecordsDraft, op: ChangeOp): PredictedOp[] {
   switch (op.type) {
     case 'annotations.create':
       return op.objectNumber === undefined
@@ -438,7 +583,7 @@ function undoOfOp(records: AnnotationRecords, op: ChangeOp): PredictedOp[] {
             },
           ];
     case 'annotations.update': {
-      const stored = records.byKey[annotationKey(op.ref)];
+      const stored = draft.get(annotationKey(op.ref));
       if (!stored) return [];
       let after: Annotation;
       try {
@@ -454,7 +599,7 @@ function undoOfOp(records: AnnotationRecords, op: ChangeOp): PredictedOp[] {
     }
     case 'annotations.delete': {
       // Everything that went with it comes back, each in its place.
-      const page = annotationsOn(records, op.ref.page.objectNumber);
+      const page = draft.onPage(op.ref.page.objectNumber);
       const gone = new Set(deletedWith(page, op.ref));
       return page.flatMap((annotation, index): PredictedOp[] =>
         gone.has(annotation) ? [{ type: 'annotations.restore', annotation, index }] : [],
@@ -462,14 +607,14 @@ function undoOfOp(records: AnnotationRecords, op: ChangeOp): PredictedOp[] {
     }
     case 'annotations.copy':
       // The copies go: a reply or a popup among them goes with its parent.
-      return copiesOf(records, op).map(({ ref }) => ({ type: 'annotations.delete', ref }));
+      return copiesOf(draft.done(), op).map(({ ref }) => ({ type: 'annotations.delete', ref }));
     case 'annotations.reorder':
       // The page's whole order as it was.
       return [
         {
           type: 'annotations.reorder',
           page: op.page,
-          refs: annotationsOn(records, op.page.objectNumber).map((annotation) => annotation.ref),
+          refs: draft.onPage(op.page.objectNumber).map((annotation) => annotation.ref),
           position: 'start',
         },
       ];
@@ -486,10 +631,10 @@ function undoOfOp(records: AnnotationRecords, op: ChangeOp): PredictedOp[] {
  */
 export function undoOf(records: AnnotationRecords, ops: readonly ChangeOp[]): PredictedOp[] {
   const undo: PredictedOp[][] = [];
-  let current = records;
+  const draft = new RecordsDraft(records);
   for (const op of ops) {
-    undo.push(undoOfOp(current, op));
-    current = predictRecords(current, op);
+    undo.push(undoOfOp(draft, op));
+    predictInto(draft, op);
   }
   return undo.reverse().flat();
 }
@@ -519,6 +664,7 @@ export function createRecordsMirror(
     },
     fold: foldRecords,
     predict: predictRecords,
+    predictAll: predictAllRecords,
     loadPages: async (doc, pages) => {
       // A page a delete took has nothing to read: its records just go.
       const present = new Set(ctx.document()?.pages.map((page) => page.ref.objectNumber));

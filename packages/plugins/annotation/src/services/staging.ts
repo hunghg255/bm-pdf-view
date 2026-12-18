@@ -18,6 +18,7 @@ import {
   annotationKey,
   deletedWith,
   resolveAnnotationPatch,
+  type Annotation,
   type AnnotationRef,
   type ChangeOp,
 } from '@bm-pdf-view/engine-core/runtime';
@@ -142,11 +143,16 @@ export function withoutCoveredDeletes(
 ): readonly ChangeOp[] {
   const deleted = ops.flatMap((op) => (op.type === 'annotations.delete' ? [op.ref] : []));
   if (deleted.length < 2) return ops;
+  // Each page the deletes are on, read once: not once per delete.
+  const pages = new Map<number, Annotation[]>();
+  for (const ref of deleted) pages.set(ref.page.objectNumber, []);
+  for (const key of records.order) {
+    const { dto } = records.byKey[key]!;
+    pages.get(dto.page.objectNumber)?.push(dto);
+  }
   const covered = new Set<string>();
   for (const ref of deleted) {
-    const page = records.order
-      .map((key) => records.byKey[key]!.dto)
-      .filter((dto) => dto.page.objectNumber === ref.page.objectNumber);
+    const page = pages.get(ref.page.objectNumber)!;
     for (const annotation of deletedWith(page, ref)) {
       if (annotationKey(annotation.ref) !== annotationKey(ref)) {
         covered.add(annotationKey(annotation.ref));

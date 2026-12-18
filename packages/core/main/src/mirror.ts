@@ -113,6 +113,12 @@ export interface MirrorSpec<V> {
    */
   predict?(value: V, op: PredictedOp): V;
   /**
+   * Apply a run of ops at once: the value `predict` gives applied to each in
+   * turn. For a value a single op copies whole (thousands of records), so a
+   * change of many ops costs one copy, not one per op. Optional.
+   */
+  predictAll?(value: V, ops: readonly PredictedOp[]): V;
+  /**
    * Read some pages and return how to merge them into the value. Required
    * when `fold` asks for a page-scoped reload; without it such a request
    * reloads everything.
@@ -252,11 +258,16 @@ export function replay<V>(
   changes: readonly QueuedChange[],
   predict: (value: V, op: PredictedOp) => V,
   report: (error: unknown) => void,
+  predictAll?: (value: V, ops: readonly PredictedOp[]) => V,
 ): V {
   const ordered = [...changes].sort((left, right) => left.seq - right.seq);
   let next = value;
   try {
-    for (const change of ordered) for (const op of change.shows) next = predict(next, op);
+    if (predictAll) {
+      if (ordered.length) next = predictAll(next, ordered.flatMap((change) => change.shows));
+    } else {
+      for (const change of ordered) for (const op of change.shows) next = predict(next, op);
+    }
   } catch (error) {
     report(error);
     return value;
@@ -343,7 +354,7 @@ export function createMirror<V>(spec: MirrorSpec<V>, env: MirrorEnvironment): Mi
 
   /** `from` with what a waiting change shows. */
   const drawOver = (from: V, change: QueuedChange): V =>
-    replay(from, [change], spec.predict!, env.report);
+    replay(from, [change], spec.predict!, env.report, spec.predictAll);
 
   /** An event folded over what is drawn. One that can't be folded there leaves it as it is. */
   const foldDrawn = (from: V, event: DocumentEvent): V => {
@@ -374,6 +385,7 @@ export function createMirror<V>(spec: MirrorSpec<V>, env: MirrorEnvironment): Mi
       showingWith(env.changes, kept.values(), held),
       spec.predict,
       env.report,
+      spec.predictAll,
     );
     viewMemo = { from, version, kept: keptVersion, view: next };
     return next;

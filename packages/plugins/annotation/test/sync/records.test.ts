@@ -4,10 +4,14 @@ import type { Annotation } from '@bm-pdf-view/engine-core/runtime';
 import { annotationKey, formWidget, toPageRef } from '@bm-pdf-view/engine-core/runtime';
 import { describe, expect, it } from 'vitest';
 
+import type { PredictedOp } from '@bm-pdf-view/core';
+
 import {
   foldRecords,
   NO_RECORDS,
+  predictAllRecords,
   predictRecords,
+  undoOf,
   type AnnotationRecords,
 } from '../../src/sync/records';
 
@@ -248,5 +252,79 @@ describe('a copy on its way', () => {
     const { objectNumbers: _numbers, ...unnumbered } = copy;
     expect(predictRecords(records, unnumbered)).toBe(records);
     expect(predictRecords(recordsOf(square(1)), copy).order).toEqual(['obj:1']);
+  });
+});
+
+describe('a run of ops predicted at once', () => {
+  const box = { x: 10, y: 20, width: 30, height: 40 };
+  const square = (page: number, objectNumber: number, extra: Record<string, unknown> = {}) =>
+    recordOn(page, objectNumber, { rect: box, box, ...extra });
+  const reply = (page: number, objectNumber: number, to: Annotation) =>
+    square(page, objectNumber, { reply: { to: to.ref, type: 'reply' } });
+  const parent = square(11, 1);
+  const records = recordsOf(
+    parent,
+    reply(11, 2, parent),
+    square(11, 3),
+    square(12, 4),
+    square(12, 5),
+    square(13, 6),
+  );
+  const del = (annotation: Annotation): PredictedOp => ({
+    type: 'annotations.delete',
+    ref: annotation.ref,
+  });
+  const ops: PredictedOp[] = [
+    { type: 'annotations.update', ref: square(12, 4).ref, patch: { contents: 'one' } } as never,
+    del(parent),
+    {
+      type: 'annotations.create',
+      page: toPageRef(12),
+      objectNumber: 20,
+      data: { subtype: 'square', rect: box, box },
+    } as never,
+    { type: 'annotations.update', ref: square(12, 4).ref, patch: { contents: 'two' } } as never,
+    del(square(12, 5)),
+    { type: 'annotations.restore', annotation: square(12, 5), index: 1 },
+    del(square(12, 5)),
+    {
+      type: 'annotations.reorder',
+      page: toPageRef(12),
+      refs: [square(12, 4).ref],
+      position: 'end',
+    } as never,
+    del(square(12, 20)),
+    {
+      type: 'annotations.copy',
+      refs: [square(13, 6).ref],
+      offset: { x: 5, y: 5 },
+      objectNumbers: [30],
+    } as never,
+    del(square(13, 6)),
+    del(square(13, 6)),
+  ];
+
+  it('gives what the ops give one at a time, after every op', () => {
+    for (let length = 0; length <= ops.length; length++) {
+      const run = ops.slice(0, length);
+      const one = run.reduce(predictRecords, records);
+      expect(predictAllRecords(records, run)).toEqual(one);
+    }
+  });
+
+  it('keeps the records when no op changes them', () => {
+    expect(predictAllRecords(records, [])).toBe(records);
+    expect(predictAllRecords(records, [del(square(14, 99))])).toBe(records);
+  });
+
+  it('undoes a run back to the records it started from', () => {
+    for (let length = 0; length <= ops.length; length++) {
+      const run = ops.slice(0, length);
+      const undone = undoOf(records, run as never).reduce(
+        predictRecords,
+        predictAllRecords(records, run),
+      );
+      expect([...undone.order].sort()).toEqual([...records.order].sort());
+    }
   });
 });
