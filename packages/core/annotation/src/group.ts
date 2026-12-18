@@ -66,11 +66,7 @@ export function groupKeyOf(model: Model, id: Id): Id | null {
   if (!record) return null;
   const group = groupOf(record.annotation);
   if (group) return isAttachedLink(record) ? null : group;
-  for (const other of model.order) {
-    const sub = model.byId[other];
-    if (sub && groupOf(sub.annotation) === id && visualMember(sub)) return id;
-  }
-  return null;
+  return subordinatesOf(model).has(id) ? id : null;
 }
 
 /**
@@ -83,12 +79,40 @@ export function groupMembers(model: Model, id: Id): Id[] {
   if (key == null) return [id];
   const members: Id[] = [];
   if (model.byId[key]) members.push(key);
-  for (const other of model.order) {
-    const sub = model.byId[other];
-    if (other !== key && sub && groupOf(sub.annotation) === key && visualMember(sub))
-      members.push(other);
+  for (const other of subordinatesOf(model).get(key) ?? []) {
+    if (other !== key) members.push(other);
   }
   return members;
+}
+
+/** Each group key's visual subordinates in `order`, read once per order and records. */
+const subordinates = new WeakMap<
+  readonly Id[],
+  { byId: Model['byId']; length: number; byKey: Map<Id, Id[]> }
+>();
+
+/**
+ * The records whose `groupOf` names a key, by key, in `order`: what a scan of the
+ * whole model for one group finds, for every group at once. A selection of many
+ * reads its groups in time to the selection, not to the selection times the document.
+ */
+function subordinatesOf(model: Model): ReadonlyMap<Id, readonly Id[]> {
+  let cached = subordinates.get(model.order);
+  if (!cached || cached.byId !== model.byId || cached.length !== model.order.length) {
+    const byKey = new Map<Id, Id[]>();
+    for (const other of model.order) {
+      const sub = model.byId[other];
+      if (!visualMember(sub)) continue;
+      const key = groupOf(sub!.annotation);
+      if (key == null) continue;
+      const list = byKey.get(key);
+      if (list) list.push(other);
+      else byKey.set(key, [other]);
+    }
+    cached = { byId: model.byId, length: model.order.length, byKey };
+    subordinates.set(model.order, cached);
+  }
+  return cached.byKey;
 }
 
 /** Union of every id's full group — the selection seen as whole groups. */

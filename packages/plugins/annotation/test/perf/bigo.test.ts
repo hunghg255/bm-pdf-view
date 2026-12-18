@@ -29,7 +29,7 @@ const square = (page: number, objectNumber: number): Annotation =>
     page: toPageRef(page),
     index: objectNumber,
     subtype: 'square',
-    rect: { left: 40, top: 20, right: 60, bottom: 30 },
+    rect: { x: 40, y: 20, width: 20, height: 10 },
     color: '#000000',
     interiorColor: null,
     strokeWidth: 1,
@@ -125,6 +125,93 @@ describe.skipIf(!process.env['BIGO'])('annotation scaling', () => {
       console.log(
         `[bigo] bulk delete D=${deleting} N=${count}: stage ${stage.toFixed(1)} ms, ` +
           `view replay ${replay.toFixed(1)} ms`,
+      );
+    }, 300_000);
+  }
+});
+
+describe.skipIf(!process.env['BIGO'])('annotation hit test scaling', () => {
+  for (const count of [1_000, 20_000]) {
+    it(`the cursor over a page, ${count} annotations`, async () => {
+      const { cursorAt, DEFAULT_CHROME_GEOMETRY } = await import('@bm-pdf-view/core-annotation');
+      const records = recordsOf(count, count / 2);
+      const vector = {};
+      const ctx = {
+        state: { get: () => ({ vector, session: initialSession }) },
+        doc: undefined,
+        document: () => null,
+      } as never;
+      const mirror = { get: () => records, view: () => records } as never;
+      const view = createView(ctx, mirror, { lender: () => null, records: () => null } as never);
+      const model = view.model();
+      const page = toPageRef(1003);
+      const move = time(201, (run) => {
+        cursorAt(model, page, { x: run % 600, y: 25 }, DEFAULT_CHROME_GEOMETRY, 6);
+      });
+      console.log(`[bigo] cursor per pointer move N=${count}: ${move.toFixed(4)} ms`);
+    });
+  }
+});
+
+describe.skipIf(!process.env['BIGO'])('annotation drag scaling', () => {
+  for (const [count, selected] of [
+    [1_000, 1],
+    [20_000, 1],
+    [1_000, 200],
+    [20_000, 200],
+  ] as const) {
+    it(`dragging ${selected} of ${count} annotations`, async () => {
+      const { update } = await import('@bm-pdf-view/core-annotation');
+      // `selected` squares side by side on the first page, the rest two a page.
+      const records = recordsOf(count, count / 2);
+      const onFirst = records.order.slice(0, selected);
+      for (const [at, key] of onFirst.entries()) {
+        const dto = records.byKey[key]!.dto;
+        (records.byKey as Record<string, unknown>)[key] = {
+          dto: { ...dto, page: toPageRef(999), ref: { ...dto.ref, page: toPageRef(999) },
+            rect: { x: 30 * at, y: 20 + 50 * (at % 20), width: 20, height: 40 } },
+          pictureVersion: 0,
+        };
+      }
+      const vector = {};
+      let session = { ...initialSession, selected: onFirst };
+      const ctx = {
+        state: { get: () => ({ vector, session }) },
+        doc: undefined,
+        document: () => null,
+      } as never;
+      const mirror = { get: () => records, view: () => records } as never;
+      const view = createView(ctx, mirror, { lender: () => null, records: () => null } as never);
+      const page = toPageRef(999);
+      const input = (x: number) => ({ page, point: { x, y: 40 }, shift: false, scale: 1 });
+      const { modelAfter } = await import('../../src/services/staging');
+      const step = (from: ReturnType<typeof view.model>, phase: 'down' | 'move', x: number) =>
+        modelAfter(from, update(from, { type: 'editPointer', phase, in: input(x) }));
+      let model = step(view.model(), 'down', 10);
+      const move = time(41, (run) => {
+        model = step(model, 'move', 11 + (run % 7));
+      });
+      expect(model.draft).not.toBeNull();
+      // A marquee over the first page's annotations, from nothing selected.
+      session = { ...initialSession };
+      const sweep = (from: ReturnType<typeof view.model>, phase: 'down' | 'move' | 'up', x: number) =>
+        modelAfter(
+          from,
+          update(from, {
+            type: 'marqueePointer',
+            phase,
+            in: { page, point: { x, y: phase === 'down' ? 1 : 1100 }, shift: false, scale: 1 },
+          }),
+        );
+      const pressed = sweep(view.model(), 'down', -5);
+      let swept = pressed;
+      const marquee = time(21, (run) => {
+        swept = sweep(pressed, 'up', 30 * selected + (run % 3));
+      });
+      console.log(
+        `[bigo] drag S=${selected} N=${count}: ${move.toFixed(3)} ms a pointer move; ` +
+          `(marquee holds ${swept.selected.length}) ` +
+          `marquee over them ${marquee.toFixed(3)} ms`,
       );
     }, 300_000);
   }

@@ -9,7 +9,7 @@ import type { PageRef } from '@bm-pdf-view/engine-core/runtime';
 import { anchorModeOf } from './anchor';
 import { selectionQuad } from './geometry';
 import { unionRect } from './rect';
-import { isSelectable } from './hit';
+import { idsOnPage, isSelectable } from './hit';
 import type { Guide, Id, Model, Rect, Point } from './types';
 import { shapeOf, styleOf } from './record';
 
@@ -75,7 +75,7 @@ export function computeMoveSnap(
 
   const targets: Bounds[] = [
     ...(pageBox ? [toBounds(pageBox)] : []),
-    ...model.order
+    ...idsOnPage(model, pageObjectNumber)
       .filter(
         (id) =>
           !moving.has(id) &&

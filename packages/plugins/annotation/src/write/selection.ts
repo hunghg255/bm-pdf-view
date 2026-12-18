@@ -249,8 +249,9 @@ export function createSelectionWrites(
       const pageObjectNumber = members[0].annotation.page.objectNumber;
       if (members.some((record) => record.annotation.page.objectNumber !== pageObjectNumber))
         return; // groups are page-local
+      const place = new Map(model.order.map((id, at) => [id, at]));
       const ordered = [...members].sort(
-        (left, right) => model.order.indexOf(left.id) - model.order.indexOf(right.id),
+        (left, right) => (place.get(left.id) ?? -1) - (place.get(right.id) ?? -1),
       );
       const [primary, ...rest] = ordered;
       const primaryRef = refOf(primary);

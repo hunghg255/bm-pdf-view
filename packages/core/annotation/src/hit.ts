@@ -60,7 +60,7 @@ export function paintOrder(model: Model, page: PageRef): Id[] {
   const pageObjectNumber = page.objectNumber;
   const markup: Id[] = [];
   const other: Id[] = [];
-  for (const id of model.order) {
+  for (const id of idsOnPage(model, pageObjectNumber)) {
     const record = model.byId[id];
     if (!record || record.annotation.page.objectNumber !== pageObjectNumber) continue;
     if (!viewable(record.annotation, model.selected.includes(id))) continue;
@@ -68,6 +68,33 @@ export function paintOrder(model: Model, page: PageRef): Id[] {
     (kindOf(record.annotation).caps.paintsBeneath ? markup : other).push(id);
   }
   return [...markup, ...other];
+}
+
+/** Each page's ids in `order`, grouped once per order and records: a hover tests its page's. */
+const pagesOf = new WeakMap<
+  readonly Id[],
+  { byId: Model['byId']; length: number; pages: Map<number, Id[]> }
+>();
+
+const NO_IDS: readonly Id[] = [];
+
+/** The ids of `model.order` on a page, in that order (those without a record left out). */
+export function idsOnPage(model: Model, pageObjectNumber: number): readonly Id[] {
+  let cached = pagesOf.get(model.order);
+  if (!cached || cached.byId !== model.byId || cached.length !== model.order.length) {
+    const pages = new Map<number, Id[]>();
+    for (const id of model.order) {
+      const record = model.byId[id];
+      if (!record) continue;
+      const at = record.annotation.page.objectNumber;
+      const list = pages.get(at);
+      if (list) list.push(id);
+      else pages.set(at, [id]);
+    }
+    cached = { byId: model.byId, length: model.order.length, pages };
+    pagesOf.set(model.order, cached);
+  }
+  return cached.pages.get(pageObjectNumber) ?? NO_IDS;
 }
 
 /** Can this annotation be clicked to select? (`/F` interaction flags override

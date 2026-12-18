@@ -8,7 +8,7 @@ import type { PageRef } from '@bm-pdf-view/engine-core/runtime';
 import { type ViewEnv } from '../anchor';
 import { rectFromPoints } from '../rect';
 import { expandGroups } from '../group';
-import { isSelectable, paintedOf } from '../hit';
+import { idsOnPage, isSelectable, paintedOf } from '../hit';
 import { paintedTouches } from '../painted';
 import { isSubstrateOnly } from '../plane';
 import type { Effect, Id, Model, PointerInput, Rect } from '../types';
@@ -79,7 +79,7 @@ export function annotsInBox(
   view?: ViewEnv,
 ): Id[] {
   const pageObjectNumber = page.objectNumber;
-  return model.order.filter((id) => {
+  return idsOnPage(model, pageObjectNumber).filter((id) => {
     const record = model.byId[id];
     if (
       record?.annotation.page.objectNumber !== pageObjectNumber ||
