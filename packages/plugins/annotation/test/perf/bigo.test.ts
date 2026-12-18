@@ -216,3 +216,30 @@ describe.skipIf(!process.env['BIGO'])('annotation drag scaling', () => {
     }, 300_000);
   }
 });
+
+describe.skipIf(!process.env['BIGO'])('annotation delete-key scaling', () => {
+  for (const [count, selected] of [
+    [20_000, 100],
+    [20_000, 1_000],
+  ] as const) {
+    it(`deleting a selection of ${selected} of ${count}`, async () => {
+      const { update } = await import('@bm-pdf-view/core-annotation');
+      const records = recordsOf(count, count / 2);
+      const vector = {};
+      const session = { ...initialSession, selected: records.order.slice(0, selected) };
+      const ctx = {
+        state: { get: () => ({ vector, session }) },
+        doc: undefined,
+        document: () => null,
+      } as never;
+      const mirror = { get: () => records, view: () => records } as never;
+      const view = createView(ctx, mirror, { lender: () => null, records: () => null } as never);
+      let effects = 0;
+      const cost = time(5, () => {
+        effects = update(view.model(), { type: 'delete' }).effects.length;
+      });
+      expect(effects).toBeGreaterThan(0);
+      console.log(`[bigo] delete key S=${selected} N=${count}: ${cost.toFixed(2)} ms`);
+    }, 300_000);
+  }
+});

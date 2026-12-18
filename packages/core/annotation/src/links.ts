@@ -19,13 +19,33 @@ import type { ModelAnnotation, Id, Model } from './types';
 /** Every attached link child of `parentId`, in z-order (multi-segment
  *  markup parents carry several children with one shared target). */
 export function linkChildrenOf(model: Model, parentId: Id): ModelAnnotation[] {
-  const out: ModelAnnotation[] = [];
-  for (const id of model.order) {
-    const record = model.byId[id];
-    if (record && isAttachedLink(record) && groupOf(record.annotation) === parentId)
-      out.push(record);
+  return [...(linkChildren(model).get(parentId) ?? [])];
+}
+
+/** Each parent's attached link children in `order`, read once per order and records. */
+const childrenOf = new WeakMap<
+  readonly Id[],
+  { byId: Model['byId']; length: number; byParent: Map<Id, ModelAnnotation[]> }
+>();
+
+/** The attached links by the parent they answer: deleting many reads the model once, not once each. */
+function linkChildren(model: Model): ReadonlyMap<Id, readonly ModelAnnotation[]> {
+  let cached = childrenOf.get(model.order);
+  if (!cached || cached.byId !== model.byId || cached.length !== model.order.length) {
+    const byParent = new Map<Id, ModelAnnotation[]>();
+    for (const id of model.order) {
+      const record = model.byId[id];
+      if (!record || !isAttachedLink(record)) continue;
+      const parent = groupOf(record.annotation);
+      if (parent === undefined) continue;
+      const list = byParent.get(parent);
+      if (list) list.push(record);
+      else byParent.set(parent, [record]);
+    }
+    cached = { byId: model.byId, length: model.order.length, byParent };
+    childrenOf.set(model.order, cached);
   }
-  return out;
+  return cached.byParent;
 }
 
 /** The parent's link target, derived from its first attached child — the
