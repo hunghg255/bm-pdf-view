@@ -158,6 +158,7 @@ machine was shared, so treat small differences as noise.
 | UTF‑16 text decode (`PageTextReader.ts`) | `String.fromCharCode` chunks | `TextDecoder` (falls back on lone surrogates): ~25× faster decode; text of 10,000 pages 16.2 s → 14.5 s |
 | Form-fill signature rule (`core/src/signature/analysis/evaluate.ts`) | O(fields × changes) | index of appearance edges: 8,000 fields 7.9 s → 0.15 s, 2,000 fields 0.58 s → 0.06 s |
 | `forms.setValue` read-back (`FormMutator.ts`) | rebuilt signature locks after every write | keeps the locks computed for the write: 8,000 fields 4.7 s → 3.2 s per write |
+| `pages.list` page actions (`services/.../PagesReader.ts`) | `EPDFDoc_GetPageActionModel` on every page walks the page list in PDFium: O(N²) | asks only pages whose own dictionary (read by object number) has `/AA`: O(N) | 10,000 pages 0.80 s → 0.18 s, 3,000 pages 97 → 68 ms; same snapshot on 57 fixtures |
 | Page-change and outline checks (`pageChanges.ts`, `outlineChanges.ts`) | `allRecords().find` per item, O(N) | `hasPage` / map lookup, O(1) |
 
 Looked at and left alone (linear, and small next to the native call they wrap):
@@ -167,11 +168,10 @@ number pool.
 
 What is left is native, in PDFium, and needs a wasm rebuild:
 
-- `CPDF_Document::GetPageIndex` is a linear walk, called once per page by
-  `EPDFDoc_GetPageActionModel`, so `pages.list` is O(N²): 0.17 s at 2,500 pages,
-  1.1 s at 10,000. Checking the page dictionary for `/AA` before asking for the
-  index, or keeping an object-number→index map, makes it linear. The same walk
-  slows page delete and move (5 s and 10 s at 10,000 pages).
+- `CPDF_Document::GetPageIndex` is a linear walk. `pages.list` now avoids it
+  for pages without `/AA` (above), but a document where every page has `/AA`
+  is still O(N²), and the same walk slows page delete and move (5 s and 10 s
+  at 10,000 pages). An object-number→index map in PDFium fixes all three.
 - Form and signature models are rebuilt from scratch at open and after every
   write (~1.2–1.5 s at 8,000 fields), and `SetFieldValue` plus widget redraw
   costs ~1 s each at that size, so a batch of K form writes is still O(K × F).

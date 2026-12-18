@@ -10,7 +10,7 @@ import type {
   PdfRect,
   PdfRotation,
   VisibleBoxOf,
-} from '@bm-pdf-view/engine-core/runtime';
+} from "@bm-pdf-view/engine-core/runtime";
 import {
   EngineError,
   EngineErrorCode,
@@ -20,17 +20,17 @@ import {
   pageRotationOf,
   pdfRectSize,
   toPageRef,
-} from '@bm-pdf-view/engine-core/runtime';
+} from "@bm-pdf-view/engine-core/runtime";
 import type {
   PdfFunctions,
   PdfRuntimeMemory,
   PdfRuntimeModule,
   Ptr,
-} from '@bm-pdf-view/engine-runtime';
+} from "@bm-pdf-view/engine-runtime";
 
-import type { DocumentSession } from '../../document-session/DocumentSession';
-import { withScratch, withScratchN } from '../../runtime/memory/scratch';
-import { readUtf16String, readUtf8String } from '../../runtime/memory/strings';
+import type { DocumentSession } from "../../document-session/DocumentSession";
+import { withScratch, withScratchN } from "../../runtime/memory/scratch";
+import { readUtf16String, readUtf8String } from "../../runtime/memory/strings";
 import {
   F32_BYTES,
   I32_BYTES,
@@ -38,11 +38,15 @@ import {
   readF32,
   readI32,
   readRectF,
-} from '../../runtime/memory/structs';
-import { throwIfAborted } from '../../shared/abort';
-import { ActionReadBudgetTracker, readActionModel } from '../actions/ActionModelReader';
-import { readViewports } from '../measure/internal/readViewports';
-import { readLabelSections } from './internal/pageLabels';
+} from "../../runtime/memory/structs";
+import { U64_BYTES, pokeU64 } from "../../runtime/memory/u64";
+import { throwIfAborted } from "../../shared/abort";
+import {
+  ActionReadBudgetTracker,
+  readActionModel,
+} from "../actions/ActionModelReader";
+import { readViewports } from "../measure/internal/readViewports";
+import { readLabelSections } from "./internal/pageLabels";
 
 // EPDF_PAGE_BOX_TYPE (public/fpdfview.h).
 const BOX_MEDIA = 0;
@@ -81,7 +85,13 @@ export class PagesReader {
         const pages: PageLayout<PdfCoordinates>[] = records.map((record) => {
           throwIfAborted(signal);
           const index = record.pageIndex;
-          const actions = readPageActions(fn, mem, docPtr, record.pageObjectNumber, actionBudget);
+          const actions = readPageActions(
+            fn,
+            mem,
+            docPtr,
+            record.pageObjectNumber,
+            actionBudget,
+          );
           const viewports = readViewports(fn, mem, docPtr, index);
           const boxes = readBoxes(fn, mem, docPtr, index, rectPtr);
           return {
@@ -116,6 +126,8 @@ function readPageActions(
   pageObjectNumber: number,
   budget: ActionReadBudgetTracker,
 ): PdfPageActions<PdfDestination> | undefined {
+  if (!mayHaveAdditionalActions(fn, mem, docPtr, pageObjectNumber))
+    return undefined;
   const actions: PdfPageActions<PdfDestination> = {};
   const open = readActionModel(
     fn,
@@ -136,6 +148,64 @@ function readPageActions(
   return open || close ? actions : undefined;
 }
 
+// `/AA` written as a key, in the bytes of a page dictionary.
+const AA_KEY = new TextEncoder().encode("/AA");
+// What the page dictionary needn't carry to tell whether it has `/AA`.
+const NOT_AA = "Resources Contents Annots Parent Thumb B PieceInfo Metadata";
+
+/**
+ * Whether the page's own dictionary may have `/AA` (ISO 32000 makes it
+ * not inheritable). `EPDFDoc_GetPageActionModel` finds the page by walking
+ * the page list for its object number, O(pages) per call, so asking it of
+ * every page made `pages.list` O(pages²): 0.8 s at 10,000 pages. Reading the
+ * dictionary by its object number costs no walk; only a page that may have
+ * `/AA` goes on to the model. A false positive (a nested `/AA`, a name that
+ * starts with it) only costs that call; when the dictionary can't be read
+ * this way the answer is yes.
+ */
+function mayHaveAdditionalActions(
+  fn: PdfFunctions,
+  mem: PdfRuntimeMemory,
+  docPtr: Ptr,
+  pageObjectNumber: number,
+): boolean {
+  return withScratch(mem, U64_BYTES, (sizePtr) => {
+    // `unsigned long*`: 8 bytes on native, 4 on wasm32. Zero the whole slot.
+    pokeU64(mem, sizePtr, 0);
+    const bufferPtr = fn.EPDFDoc_ExportDictCanonicalToOwnedBuffer(
+      docPtr,
+      pageObjectNumber,
+      "",
+      NOT_AA,
+      sizePtr,
+    );
+    if (!bufferPtr) return true;
+    try {
+      return includesBytes(
+        mem.readBytes(bufferPtr, Number(mem.peek(sizePtr, "i32"))),
+        AA_KEY,
+      );
+    } finally {
+      fn.EPDF_FreeBuffer(bufferPtr);
+    }
+  });
+}
+
+function includesBytes(haystack: Uint8Array, needle: Uint8Array): boolean {
+  const first = needle[0];
+  const last = haystack.length - needle.length;
+  outer: for (
+    let i = haystack.indexOf(first);
+    i !== -1 && i <= last;
+    i = haystack.indexOf(first, i + 1)
+  ) {
+    for (let j = 1; j < needle.length; j++)
+      if (haystack[i + j] !== needle[j]) continue outer;
+    return true;
+  }
+  return false;
+}
+
 /** One box as the page writes it, or `undefined` when it is absent, empty or not four numbers. */
 function readWrittenBox(
   fn: PdfFunctions,
@@ -145,7 +215,8 @@ function readWrittenBox(
   boxType: number,
   rectPtr: Ptr,
 ): PdfRect | undefined {
-  if (!fn.EPDF_GetPageBoxByIndex(docPtr, index, boxType, rectPtr)) return undefined;
+  if (!fn.EPDF_GetPageBoxByIndex(docPtr, index, boxType, rectPtr))
+    return undefined;
   return normalizePdfRect(readRectF(mem, rectPtr));
 }
 
@@ -186,7 +257,8 @@ export function readBoxes(
   index: number,
   rectPtr: Ptr,
 ): PageBoxes<PdfCoordinates> {
-  const read = (boxType: number) => readWrittenBox(fn, mem, docPtr, index, boxType, rectPtr);
+  const read = (boxType: number) =>
+    readWrittenBox(fn, mem, docPtr, index, boxType, rectPtr);
   return pageBoxesOf({
     media: read(BOX_MEDIA),
     crop: read(BOX_CROP),
@@ -197,7 +269,11 @@ export function readBoxes(
 }
 
 /** The turn of the page at `index` as it reads: its own `/Rotate`, or the one it inherits. */
-export function rotationAt(runtime: PdfRuntimeModule, docPtr: Ptr, index: number): PdfRotation {
+export function rotationAt(
+  runtime: PdfRuntimeModule,
+  docPtr: Ptr,
+  index: number,
+): PdfRotation {
   return withScratch(runtime.mem, 4, (intPtr) =>
     readRotation(runtime.fn, runtime.mem, docPtr, index, intPtr),
   );
@@ -229,11 +305,11 @@ function readUserUnit(
 
 /** `/Tabs` names, as the file writes them. */
 const TAB_ORDER: Readonly<Record<string, PageTabOrder>> = {
-  R: 'rows',
-  C: 'columns',
-  S: 'structure',
-  A: 'annotations',
-  W: 'widgets',
+  R: "rows",
+  C: "columns",
+  S: "structure",
+  A: "annotations",
+  W: "widgets",
 };
 
 /** The page's `/Tabs`; `null` when it sets none, or one PDF doesn't define. */
@@ -261,7 +337,11 @@ const NAMED_PAGE_KIND_TEMPLATE = 1;
  * snapshot — a registration is only meaningful against the page set that
  * contains its target.
  */
-function readNamedPages(fn: PdfFunctions, mem: PdfRuntimeMemory, docPtr: Ptr): NamedPageEntry[] {
+function readNamedPages(
+  fn: PdfFunctions,
+  mem: PdfRuntimeMemory,
+  docPtr: Ptr,
+): NamedPageEntry[] {
   const entries: NamedPageEntry[] = [];
   withScratchN(mem, [4, 4], ([objNumPtr, kindPtr]) => {
     for (const tree of NAMED_PAGE_TREES) {
@@ -270,20 +350,28 @@ function readNamedPages(fn: PdfFunctions, mem: PdfRuntimeMemory, docPtr: Ptr): N
         const name = readUtf16String(
           mem,
           (buf, capacity) =>
-            fn.EPDFDoc_GetNamedPageAt(docPtr, tree, index, buf, capacity, objNumPtr, kindPtr),
-          '',
+            fn.EPDFDoc_GetNamedPageAt(
+              docPtr,
+              tree,
+              index,
+              buf,
+              capacity,
+              objNumPtr,
+              kindPtr,
+            ),
+          "",
         );
         if (name === null) continue;
-        const objectNumber = Number(mem.peek(objNumPtr, 'i32')) >>> 0;
-        const kind = Number(mem.peek(kindPtr, 'i32'));
+        const objectNumber = Number(mem.peek(objNumPtr, "i32")) >>> 0;
+        const kind = Number(mem.peek(kindPtr, "i32"));
         entries.push({
           name,
           target:
             kind === NAMED_PAGE_KIND_PAGE
-              ? { kind: 'page', page: toPageRef(objectNumber) }
+              ? { kind: "page", page: toPageRef(objectNumber) }
               : kind === NAMED_PAGE_KIND_TEMPLATE
-                ? { kind: 'template', objectNumber }
-                : { kind: 'dangling' },
+                ? { kind: "template", objectNumber }
+                : { kind: "dangling" },
         });
       }
     }
