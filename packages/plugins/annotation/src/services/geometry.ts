@@ -1,5 +1,5 @@
 import type { Rect, ViewEnv } from '@bm-pdf-view/core-annotation';
-import type { PdfRect, PdfSize } from '@bm-pdf-view/engine-core/runtime';
+import { toPageRef, type PdfRect, type PdfSize } from '@bm-pdf-view/engine-core/runtime';
 
 import type { AnnotationContext } from './context';
 
@@ -12,9 +12,9 @@ export const viewEnv = (zoom?: number, rotation?: number): ViewEnv | undefined =
     : undefined;
 
 /** Each page's size and crop box, as the document registry reports them. */
-export function createPageLookup(ctx: Pick<AnnotationContext, 'document'>) {
-  const layoutOf = (pageObjectNumber: number) =>
-    ctx.document()?.pages.find((pageInfo) => pageInfo.ref.objectNumber === pageObjectNumber);
+export function createPageLookup(ctx: Pick<AnnotationContext, 'getPage'>) {
+  // The kernel's lookup by ref is indexed: each pointer event asks for its page's box.
+  const layoutOf = (pageObjectNumber: number) => ctx.getPage(toPageRef(pageObjectNumber));
   const sizeOf = (pageObjectNumber: number): PdfSize | null =>
     layoutOf(pageObjectNumber)?.size ?? null;
   /** The crop box in the file's numbers, for Acrobat scripts, which speak them. */

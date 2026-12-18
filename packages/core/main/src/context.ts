@@ -1,4 +1,4 @@
-import { pageRefsEqual, type DocumentHandle, type PageRef } from '@bm-pdf-view/engine-core/runtime';
+import { type DocumentHandle, type PageRef } from '@bm-pdf-view/engine-core/runtime';
 
 import type { ChangeQueue, DocumentChanges } from './changes';
 import { instanceClock, type HostClock } from './clock';
@@ -14,7 +14,7 @@ import type { PageViewController } from './page-view';
 import type { Scope } from './scope';
 import { createSerialQueue, type SerialQueue } from './serial-queue';
 import { cancellable } from './cancellable';
-import { findPage, pageOf } from './page-of';
+import { findPage, pageOf, positionOf } from './page-of';
 import { fieldPermissionDenied, permissionDenied, sessionAllows } from './permissions';
 import type { Settings, SettingsStore } from './settings';
 import type { SettleFlush } from './settle';
@@ -254,8 +254,7 @@ export function createPluginContext(
     getPage: (page) => findPage(metaOf()?.pages ?? [], page),
     pageOf: (page) => pageOf(metaOf()?.pages ?? [], page, capability),
     assertPageRef: (ref) => {
-      if (!metaOf()?.pages.some((pageInfo) => pageRefsEqual(pageInfo.ref, ref)))
-        throw notFound(ref);
+      if (positionOf(metaOf()?.pages ?? [], ref) < 0) throw notFound(ref);
     },
 
     // Both read the bound document through `doc()`, so a workspace context

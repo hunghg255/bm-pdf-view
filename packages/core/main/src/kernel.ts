@@ -17,7 +17,7 @@ import type { SliceLease } from './store';
 import { cancellable } from './cancellable';
 import { createEventHook } from './event-hook';
 import { PluginError, toPluginError, toPluginErrorInfo, type PluginErrorCode } from './errors';
-import { findPage } from './page-of';
+import { findPage, positionOf } from './page-of';
 import { isPdf } from './pdf-header';
 import { permissionDenied, sessionAllows } from './permissions';
 import { settle } from './settle';
@@ -73,7 +73,6 @@ import { VIEWER_DEFAULTS, VIEWER_WHOLE_SETTINGS, type ViewerSettings } from './v
 import {
   CONTINUOUS_RENDER_POLICY,
   isLocalDocument,
-  pageRefsEqual,
   grantOpenRequestOf,
   visitorIdentityRequestOf,
   type OpenInputGrant,
@@ -1825,8 +1824,7 @@ export function createKernel(config: {
     // The page registry, addressed by PageRef (durable) or display index.
     listPages: (id) => metaOf(id)?.pages ?? EMPTY_PAGES,
     getPage: (page, id) => findPage(metaOf(id)?.pages ?? EMPTY_PAGES, page),
-    getPageIndex: (ref, id) =>
-      metaOf(id)?.pages.findIndex((pageInfo) => pageRefsEqual(pageInfo.ref, ref)) ?? -1,
+    getPageIndex: (ref, id) => positionOf(metaOf(id)?.pages ?? EMPTY_PAGES, ref),
     getRevision: (id) => metaOf(id)?.pagesSequence ?? -1,
     onOpened: opened.on,
     onOpenFailed: openFailed.on,

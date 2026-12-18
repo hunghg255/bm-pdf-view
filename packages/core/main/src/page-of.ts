@@ -13,30 +13,36 @@ import type { PageInfo } from './types';
 /** What `ctx.getPage` reads: the page `page` names in `pages`, or null. */
 export function findPage(pages: readonly PageInfo[], page: PageRef | number): PageInfo | null {
   if (typeof page === 'number') return pages[page] ?? null;
-  const found = byObjectNumber(pages).get(page.objectNumber);
-  return found && pageRefsEqual(found.ref, page) ? found : null;
+  const at = positionOf(pages, page);
+  return at < 0 ? null : pages[at]!;
+}
+
+/** Where the page `ref` names is in `pages`, or -1. */
+export function positionOf(pages: readonly PageInfo[], ref: PageRef): number {
+  const at = byObjectNumber(pages).get(ref.objectNumber);
+  return at !== undefined && pageRefsEqual(pages[at]!.ref, ref) ? at : -1;
 }
 
 /**
- * Each page list's pages by object number, built once per list: every layer,
- * read and search hit looks its page up, and a walk of 10,000 pages for each
- * is what made those reads slow. The first page with a number wins, as a walk
- * finds it. A list is replaced, not changed, when pages change; one that grew
- * or shrank in place is indexed again.
+ * Each page list's positions by object number, built once per list: every
+ * layer, read and search hit looks its page up, and a walk of 10,000 pages for
+ * each is what made those reads slow. The first page with a number wins, as a
+ * walk finds it. A list is replaced, not changed, when pages change; one that
+ * grew or shrank in place is indexed again.
  */
-const indexes = new WeakMap<readonly PageInfo[], { length: number; pages: Map<number, PageInfo> }>();
+const indexes = new WeakMap<readonly PageInfo[], { length: number; at: Map<number, number> }>();
 
-function byObjectNumber(pages: readonly PageInfo[]): ReadonlyMap<number, PageInfo> {
+function byObjectNumber(pages: readonly PageInfo[]): ReadonlyMap<number, number> {
   let index = indexes.get(pages);
   if (!index || index.length !== pages.length) {
-    const byNumber = new Map<number, PageInfo>();
-    for (const page of pages) {
-      if (!byNumber.has(page.ref.objectNumber)) byNumber.set(page.ref.objectNumber, page);
-    }
-    index = { length: pages.length, pages: byNumber };
+    const at = new Map<number, number>();
+    pages.forEach((page, position) => {
+      if (!at.has(page.ref.objectNumber)) at.set(page.ref.objectNumber, position);
+    });
+    index = { length: pages.length, at };
     indexes.set(pages, index);
   }
-  return index.pages;
+  return index.at;
 }
 
 /** What `ctx.pageOf` resolves: the page `page` names in `pages`. Throws `not-found` when there is none. */
