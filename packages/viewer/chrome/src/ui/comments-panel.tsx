@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useCapability } from '@bm-pdf-view/react/runtime';
 import {
   AnnotationToken,
@@ -21,6 +21,7 @@ import { commentIconAccent, commentTypeConfig } from './comment-config';
 import { timestampFormat, timestampOf } from './timestamp';
 import { CommandButton, buttonClass, buttonPart } from './toolbar';
 import { TooltipButton, WithTooltip } from './tooltip';
+import { VirtualGroups, type VirtualGroupsHandle } from './virtual-groups';
 
 /**
  * The comments sidebar (right panel): a live view over the conversation
@@ -89,8 +90,8 @@ export function CommentsPanel() {
   const stage = useCapability(StageToken);
   const selected = useAnnotationState((state) => state.selected);
   const selection = useMemo(() => selected.map((annotation) => annotation.ref), [selected]);
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const cardRefs = useRef<Record<string, HTMLLIElement | null>>({});
+  const list = useRef<VirtualGroupsHandle>(null);
+  const drafts = useRef(new Map<string, string>()).current;
 
   /** Which thread the document's selection points at — any member counts, so
    *  selecting a reply's parent shape highlights the same card. */
@@ -103,50 +104,54 @@ export function CommentsPanel() {
     // `selection` identity changes on every selection write — the right key.
   }, [selection, comments]);
 
-  // Reverse sync: the selected card scrolls itself into view, unless it's in view already
-  // (pressing a card's check or menu selects it, and the list mustn't move under the press).
-  useEffect(() => {
-    if (!selectedThreadKey || !scrollRef.current) return;
-    const element = cardRefs.current[selectedThreadKey];
-    if (!element) return;
-    const container = scrollRef.current;
-    const card = element.getBoundingClientRect();
-    const view = container.getBoundingClientRect();
-    if (card.top >= view.top && card.bottom <= view.bottom) return;
-    const top =
-      element.offsetTop -
-      container.clientHeight / 2 +
-      element.clientHeight / 2 -
-      container.offsetTop;
-    container.scrollTo({ top, behavior: 'smooth' });
-  }, [selectedThreadKey]);
-
-  /** Press a card's check or menu: the card's annotation is what they act on. */
-  const pick = (view: CommentThreadView) => anno.selection.select([view.root.ref]);
-
-  /** Click a card: select the annotation and fly the camera to it. */
-  const goTo = (view: CommentThreadView) => {
-    anno.selection.select([view.root.ref]);
-    if (view.pageIndex < 0) return;
-    // Anchor values are viewport fractions (0–1), not percentages:
-    // the annotation lands a third down the viewport, the find-bar feel.
-    stage?.reveal(view.pageIndex, {
-      rect: view.root.rect,
-      align: { x: 'center', y: 0.35 },
-      behavior: 'smooth',
-    });
-  };
-
-  // Page-grouped, preserving the lens's display order within each page.
-  const byPage = useMemo(() => {
+  // Page-grouped, preserving the lens's display order within each page; and where each
+  // thread's card is, by its key.
+  const { byPage, placeOf } = useMemo(() => {
     const groups = new Map<number, CommentThreadView[]>();
     for (const view of threads) {
       const arr = groups.get(view.pageIndex);
       if (arr) arr.push(view);
       else groups.set(view.pageIndex, [view]);
     }
-    return [...groups.entries()].sort((left, right) => left[0] - right[0]);
+    const byPage = [...groups.entries()].sort((left, right) => left[0] - right[0]);
+    const placeOf = new Map<string, readonly [number, number]>();
+    byPage.forEach(([, group], index) =>
+      group.forEach((view, row) => placeOf.set(annotationKey(view.root.ref), [index, row])),
+    );
+    return { byPage, placeOf };
   }, [threads]);
+
+  // Reverse sync: the selected card scrolls itself into view, unless it's in view already
+  // (pressing a card's check or menu selects it, and the list mustn't move under the press).
+  // Only the cards in view are drawn, so the list finds the card's place itself.
+  useEffect(() => {
+    const place = selectedThreadKey ? placeOf.get(selectedThreadKey) : undefined;
+    if (place) list.current?.scrollToRow(place[0], place[1], 'center', 'smooth');
+    // Only a new selection moves the list, not a list that changes under it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedThreadKey]);
+
+  /** Press a card's check or menu: the card's annotation is what they act on. */
+  const pick = useCallback(
+    (view: CommentThreadView) => anno.selection.select([view.root.ref]),
+    [anno],
+  );
+
+  /** Click a card: select the annotation and fly the camera to it. */
+  const goTo = useCallback(
+    (view: CommentThreadView) => {
+      anno.selection.select([view.root.ref]);
+      if (view.pageIndex < 0) return;
+      // Anchor values are viewport fractions (0–1), not percentages:
+      // the annotation lands a third down the viewport, the find-bar feel.
+      stage?.reveal(view.pageIndex, {
+        rect: view.root.rect,
+        align: { x: 'center', y: 0.35 },
+        behavior: 'smooth',
+      });
+    },
+    [anno, stage],
+  );
 
   if (status === 'loading') return <Empty icon="comment" text={t('comments.loading')} />;
   if (status === 'forbidden') return <Empty icon="lock" text={t('comments.forbidden')} />;
@@ -167,48 +172,50 @@ export function CommentsPanel() {
     return <Empty icon="comment" text={t(writing ? 'comments.empty' : 'comments.emptyReadOnly')} />;
   }
 
+  // Only the cards in view are drawn: a document with thousands of comments opens this panel,
+  // and selects in it, as fast as one with a few.
   return (
-    <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
-      <div className="flex flex-col gap-5 p-3">
-        {byPage.map(([pageIndex, group]) => {
-          const count = group.reduce((sum, view) => sum + commentCountOf(view), 0);
-          return (
-            <div key={pageIndex} className="flex flex-col gap-2">
-              <div className="bg-surface sticky top-0 z-10">
-                <div className="border-border-subtle border-b pb-1.5">
-                  <h3 className="text-fg text-sm font-semibold">
-                    {t('comments.page', { params: { page: group[0]!.pageLabel } })}
-                  </h3>
-                  {count > 0 && (
-                    <p className="text-fg-muted text-xs">
-                      {t('comments.count', { params: { count } })}
-                    </p>
-                  )}
-                </div>
-              </div>
-              <ul className="flex flex-col gap-2">
-                {group.map((view) => {
-                  const key = annotationKey(view.root.ref);
-                  return (
-                    <ThreadCard
-                      key={key}
-                      view={view}
-                      writing={writing}
-                      selected={selectedThreadKey === key}
-                      onSelect={() => goTo(view)}
-                      onPick={() => pick(view)}
-                      cardRef={(element) => {
-                        cardRefs.current[key] = element;
-                      }}
-                    />
-                  );
-                })}
-              </ul>
-            </div>
-          );
-        })}
-      </div>
-    </div>
+    <VirtualGroups
+      ref={list}
+      groups={byPage}
+      groupKey={([pageIndex]) => pageIndex}
+      rowCount={([, group]) => group.length}
+      rowKey={([, group], row) => annotationKey(group[row]!.root.ref)}
+      estimateHeading={45}
+      estimateRow={86}
+      headingGap={8}
+      rowGap={8}
+      groupGap={20}
+      className="min-h-0 flex-1 overflow-y-auto"
+      contentClassName="p-3"
+      headingClassName="bg-surface sticky top-0 z-10"
+      renderHeading={([, group]) => {
+        const count = group.reduce((sum, view) => sum + commentCountOf(view), 0);
+        return (
+          <div className="border-border-subtle border-b pb-1.5">
+            <h3 className="text-fg text-sm font-semibold">
+              {t('comments.page', { params: { page: group[0]!.pageLabel } })}
+            </h3>
+            {count > 0 && (
+              <p className="text-fg-muted text-xs">{t('comments.count', { params: { count } })}</p>
+            )}
+          </div>
+        );
+      }}
+      renderRow={([, group], row) => {
+        const view = group[row]!;
+        return (
+          <ThreadCard
+            view={view}
+            writing={writing}
+            selected={selectedThreadKey === annotationKey(view.root.ref)}
+            onSelect={goTo}
+            onPick={pick}
+            drafts={drafts}
+          />
+        );
+      }}
+    />
   );
 }
 
@@ -230,30 +237,40 @@ function Empty({
   );
 }
 
-function ThreadCard({
+/** One thread's card. Memoized: a new selection draws again only the two cards it changes. */
+const ThreadCard = memo(function ThreadCard({
   view,
   writing,
   selected,
-  onSelect,
-  onPick,
-  cardRef,
+  onSelect: select,
+  onPick: pickView,
+  drafts,
 }: {
   view: CommentThreadView;
   /** Whether people write here; without it the thread is only read. */
   writing: boolean;
   selected: boolean;
-  onSelect: () => void;
+  onSelect: (view: CommentThreadView) => void;
   /** Select the card's annotation without moving the camera: what its check and menu act on. */
-  onPick: () => void;
-  cardRef: (element: HTMLLIElement | null) => void;
+  onPick: (view: CommentThreadView) => void;
+  /** The cards' unsent drafts, by thread: a card scrolled out of view is not drawn, its draft stays. */
+  drafts: Map<string, string>;
 }) {
+  const onSelect = () => select(view);
+  const onPick = () => pickView(view);
   const t = useT();
   const comments = useComments();
   // A finger has no hover: the check and the menu show on every card.
   const { touch } = useLayoutEnv();
   const menuButton = useRef<HTMLSpanElement>(null);
-  const [draft, setDraft] = useState('');
   const root = view.root.ref;
+  const key = annotationKey(root);
+  const [draft, setDraftState] = useState(() => drafts.get(key) ?? '');
+  const setDraft = (text: string) => {
+    if (text) drafts.set(key, text);
+    else drafts.delete(key);
+    setDraftState(text);
+  };
   const said = hasComment(view);
   // The first comment is the annotation's own text where that may change, else a reply.
   const writesText = !said && comments.canSetText(root);
@@ -275,8 +292,7 @@ function ThreadCard({
   };
 
   return (
-    <li
-      ref={cardRef}
+    <div
       onClick={onSelect}
       onContextMenu={(event) => {
         if (!hasMenu) return;
@@ -315,7 +331,9 @@ function ThreadCard({
                 <WithTooltip
                   content={
                     view.review.lastChange?.by
-                      ? { label: `${statusLabel(t, state)} · ${view.review.lastChange.by}` }
+                      ? {
+                          label: `${statusLabel(t, state)} · ${view.review.lastChange.by}`,
+                        }
                       : null
                   }
                 >
@@ -400,9 +418,9 @@ function ThreadCard({
           </div>
         )}
       </div>
-    </li>
+    </div>
   );
-}
+});
 
 /** A card's menu button: the comment commands for the selected thread. */
 function CardMenuButton() {

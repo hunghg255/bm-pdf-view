@@ -130,3 +130,6 @@ export type { KeyStroke, ParsedShortcut } from './shortcuts';
 
 export { treeKeyAction } from './tree-keys';
 export type { TreeKeyAction, TreeKeyOptions, TreeKeyRow } from './tree-keys';
+
+export { createRowHeights } from './row-heights';
+export type { RowHeights } from './row-heights';

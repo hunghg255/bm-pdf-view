@@ -16,7 +16,7 @@
  *
  * matchDiacritics exists in the engine but is deliberately not exposed here.
  */
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import {
   useSearch,
   useSearchHits,
@@ -30,6 +30,7 @@ import { Icon } from './icons';
 import { useCloseOnPick } from './panel-frame';
 import { buttonClass } from './toolbar';
 import { TooltipButton } from './tooltip';
+import { VirtualGroups, type VirtualGroupsHandle } from './virtual-groups';
 
 const DEBOUNCE_MS = 300;
 
@@ -241,28 +242,23 @@ function renderSnippet(snippet: SearchSnippet) {
   );
 }
 
-function HitLine({
+/** One hit's row. Memoized: stepping to the next hit draws again only the two rows it changes. */
+const HitLine = memo(function HitLine({
   hit,
   index,
   active,
-  onClick,
+  onPick,
 }: {
   hit: SearchHit;
   index: number;
   active: boolean;
-  onClick: () => void;
+  onPick: (index: number) => void;
 }) {
   const t = useT();
-  const ref = useRef<HTMLButtonElement>(null);
-  // Keep the active hit visible as prev/next walks the list.
-  useEffect(() => {
-    if (active) ref.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  }, [active]);
   return (
     <button
-      ref={ref}
       type="button"
-      onClick={onClick}
+      onClick={() => onPick(index)}
       className={`w-full rounded border p-2 text-left text-sm transition-colors ${
         active
           ? 'border-accent bg-accent-light text-fg'
@@ -277,7 +273,7 @@ function HitLine({
       </span>
     </button>
   );
-}
+});
 
 // ── the panel ────────────────────────────────────────────────────────────────
 
@@ -294,16 +290,41 @@ export function SearchPanel() {
   // A sheet or an overlay closes once a match is picked, so you see it on its page.
   const closeOnPick = useCloseOnPick();
 
-  // Group hits by page, preserving page order, for the sectioned list.
-  const grouped = useMemo(() => {
+  // Group hits by page, preserving page order, for the sectioned list; and where each hit's row
+  // is, by its index.
+  const { grouped, placeOf } = useMemo(() => {
     const map = new Map<number, { hit: SearchHit; index: number }[]>();
     hits.forEach((hit, index) => {
       const arr = map.get(hit.pageIndex);
       if (arr) arr.push({ hit, index });
       else map.set(hit.pageIndex, [{ hit, index }]);
     });
-    return [...map.entries()].sort((left, right) => left[0] - right[0]);
+    const grouped = [...map.entries()].sort((left, right) => left[0] - right[0]);
+    const placeOf: (readonly [number, number])[] = [];
+    grouped.forEach(([, items], group) =>
+      items.forEach(({ index }, row) => (placeOf[index] = [group, row])),
+    );
+    return { grouped, placeOf };
   }, [hits]);
+
+  // Keep the active hit visible as prev/next walks the list. Only the rows in view are drawn,
+  // so the list finds the row's place itself.
+  const list = useRef<VirtualGroupsHandle>(null);
+  useEffect(() => {
+    const place = placeOf[activeHitIndex];
+    if (place) list.current?.scrollToRow(place[0], place[1], 'nearest', 'smooth');
+    // Only a new active hit moves the list, not hits arriving under it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeHitIndex]);
+  const closeOnPickRef = useRef(closeOnPick);
+  closeOnPickRef.current = closeOnPick;
+  const pick = useCallback(
+    (index: number) => {
+      box.search.goToHit(index);
+      closeOnPickRef.current();
+    },
+    [box.search],
+  );
 
   const searching = status === 'searching';
 
@@ -329,30 +350,30 @@ export function SearchPanel() {
         )}
       </div>
 
-      {/* per-page grouped results */}
-      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-3 pb-3">
-        {grouped.map(([pageIndex, items]) => (
-          <div key={pageIndex} className="mt-2 first:mt-0">
-            <div className="bg-surface/80 text-fg-muted py-2 text-xs backdrop-blur">
-              {t('demo.searchPage', { params: { page: pageIndex + 1 } })}
-            </div>
-            <div className="flex flex-col gap-2">
-              {items.map(({ hit, index }) => (
-                <HitLine
-                  key={index}
-                  hit={hit}
-                  index={index}
-                  active={index === activeHitIndex}
-                  onClick={() => {
-                    box.search.goToHit(index);
-                    closeOnPick();
-                  }}
-                />
-              ))}
-            </div>
-          </div>
-        ))}
-      </div>
+      {/* per-page grouped results: only the rows in view are drawn, so a search with a hundred
+          thousand hits lists them as fast as one with ten */}
+      <VirtualGroups
+        ref={list}
+        groups={grouped}
+        groupKey={([pageIndex]) => pageIndex}
+        rowCount={([, items]) => items.length}
+        rowKey={([, items], row) => items[row]!.index}
+        estimateHeading={32}
+        estimateRow={72}
+        headingGap={0}
+        rowGap={8}
+        groupGap={16}
+        className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pb-3"
+        rowsClassName="flex flex-col"
+        headingClassName="bg-surface/80 text-fg-muted py-2 text-xs backdrop-blur"
+        renderHeading={([pageIndex]) => t('demo.searchPage', { params: { page: pageIndex + 1 } })}
+        renderRow={([, items], row) => {
+          const { hit, index } = items[row]!;
+          return (
+            <HitLine hit={hit} index={index} active={index === activeHitIndex} onPick={pick} />
+          );
+        }}
+      />
     </div>
   );
 }
@@ -375,7 +396,9 @@ export function FindBar() {
       ? null
       : hitCount === 0
         ? t(status === 'searching' ? 'demo.searchSearching' : 'demo.searchNoResults')
-        : t('demo.searchHitOf', { params: { current: activeHitIndex + 1, total: hitCount } });
+        : t('demo.searchHitOf', {
+            params: { current: activeHitIndex + 1, total: hitCount },
+          });
 
   return (
     <div className="min-w-0">
