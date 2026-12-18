@@ -1,6 +1,6 @@
 {
   "name": "@bm-pdf-view/plugin-outline",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "description": "The outline for EmbedPDF: shows a document's bookmarks as a tree, follows them, and adds, renames, moves and deletes them.",
   "type": "module",

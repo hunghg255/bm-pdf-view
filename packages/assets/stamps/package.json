@@ -1,6 +1,6 @@
 {
   "name": "@bm-pdf-view/default-stamps",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "description": "The standard rubber-stamp library as Acrobat-compatible PDFs, one per locale: title, /Names /Pages registry (identifier=label), vector artwork. Import with @bm-pdf-view/plugin-stamp or drop into Acrobat's Stamps folder.",
   "type": "module",

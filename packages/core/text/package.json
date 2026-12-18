@@ -1,6 +1,6 @@
 {
   "name": "@bm-pdf-view/core-text",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "description": "Lays text out as the EmbedPDF engine does: the font of each character, right-to-left order, and a form field's lines. No DOM.",
   "type": "module",

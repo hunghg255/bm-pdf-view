@@ -1,6 +1,6 @@
 {
   "name": "@bm-pdf-view/core-geometry",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "description": "Points, sizes, boxes and page rotation for EmbedPDF, with the transforms between a page, the view and the screen. No dependencies, no DOM.",
   "type": "module",
