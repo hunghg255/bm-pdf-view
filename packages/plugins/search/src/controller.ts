@@ -1,5 +1,6 @@
 import {
   PluginError,
+  memo,
   isPluginError,
   toPluginError,
   toPluginErrorInfo,
@@ -290,6 +291,12 @@ export function createSearchController(ctx: PluginContext<SearchModel, SearchSet
     return found ? (state().hitsByPage[found.ref.objectNumber] ?? EMPTY) : EMPTY;
   };
 
+  /** The pages with hits, walked once per set of hits and page order: not on every read. */
+  const pagesWithHitsMemo = memo(
+    () => [state().hitsByPage, ctx.document()?.pages] as const,
+    (hitsByPage, pages) => pagesWithHits({ hitsByPage }, pages ?? []),
+  );
+
   const api: SearchCapability = {
     ...settings.api,
 
@@ -320,8 +327,7 @@ export function createSearchController(ctx: PluginContext<SearchModel, SearchSet
     getStatus: () => state().status,
     listHits: (filter) => (filter?.page === undefined ? state().hits : hitsOn(filter.page)),
     getHitCount: (page) => (page === undefined ? state().hits : hitsOn(page)).length,
-    listPagesWithHits: () =>
-      state().hits.length ? pagesWithHits(state(), ctx.document()?.pages ?? []) : EMPTY_PAGES,
+    listPagesWithHits: () => (state().hits.length ? pagesWithHitsMemo() : EMPTY_PAGES),
     getActiveHitIndex: () => state().activeHitIndex,
     getActiveHit: () => state().hits[state().activeHitIndex] ?? null,
     getProgress: () => state().progress,

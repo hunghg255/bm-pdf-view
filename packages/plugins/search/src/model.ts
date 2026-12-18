@@ -125,7 +125,7 @@ export function indexOfHit(hits: readonly SearchHit[], hit: SearchHit): number {
  * don't follow it).
  */
 export const pagesWithHits = (
-  state: SearchModel,
+  state: Pick<SearchModel, 'hitsByPage'>,
   pages: readonly { readonly ref: PageRef }[],
 ): readonly PageRef[] =>
   pages

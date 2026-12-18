@@ -6,7 +6,7 @@ import { toPageRef } from '@bm-pdf-view/core';
 import { describe, expect, it } from 'vitest';
 
 import type { SearchHit } from '../../src/contract';
-import { appendHits, initialSearchModel, startSession } from '../../src/model';
+import { appendHits, initialSearchModel, pagesWithHits, startSession } from '../../src/model';
 
 const median = (samples: number[]): number => samples.sort((a, b) => a - b)[samples.length >> 1]!;
 
@@ -52,9 +52,19 @@ describe.skipIf(!process.env['BIGO'])('search scaling', () => {
         samples.push(performance.now() - start);
       }
       expect(state.hits.length).toBe(hits);
+      // One read of the pages with hits, over a document of 10,000 pages: what each read cost
+      // before the controller kept it per set of hits.
+      const pages = Array.from({ length: 10_000 }, (_, i) => ({ ref: toPageRef(1000 + i) }));
+      const reads: number[] = [];
+      for (let run = 0; run < 21; run++) {
+        const start = performance.now();
+        pagesWithHits(state, pages);
+        reads.push(performance.now() - start);
+      }
       console.log(
         `[bigo] search H=${hits} (${perPage}/page, ${input.length} slices): ` +
-          `whole search ${median(samples).toFixed(1)} ms`,
+          `whole search ${median(samples).toFixed(1)} ms; ` +
+          `pages with hits (10,000 pages) ${median(reads).toFixed(3)} ms a read`,
       );
     }, 300_000);
   }
