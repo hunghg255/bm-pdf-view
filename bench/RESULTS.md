@@ -506,3 +506,75 @@ Left as they are:
   and widget lists on each event. Both are copies, not searches.
 - The form's tab order is read again on each value set (O(W), 4-7 ms at
   40,000 widgets; it lives in the engine core).
+
+## Algorithmic audit: stage, render, chrome and React layers
+
+Measured on 2026-12-18 on the same 4-core VM, shared with two other jobs
+(load average between 7 and 300 during the work), so every browser comparison
+is interleaved build by build and the bracketed numbers are the single runs.
+Fixtures: `python3 bench/fixtures/gen_big.py --pages N --annots 2` writes
+`long-N-a2.pdf` (light text pages, every 7th landscape, two markup
+annotations with `/Contents` per page: 2,000 comments at 1,000 pages, 20,000 at
+10,000); `--annots 0 --outline` adds a bookmark per page (10,100 items at
+10,000 pages).
+
+**Found fine.** The hot paths of the view already scale with what is on
+screen: the visible-page query is a binary search over prefix-summed rows
+(`core-stage`), the scene is rebuilt only when its settings key or the page
+list changes (not per frame, not per zoom step with the default world-unit
+gap), the store notifies React once per task, and the thumbnail and outline
+lists draw only their rows in view. Profiles of fast scroll and of Ctrl+wheel
+zoom on 1,000 against 10,000 pages show no function whose time grows with the
+page count, and the stress bench on long-10000-a2 holds 60 fps either way
+(below). The picture and appearance caches are bounded (128 MB LRU; a few
+sets per page).
+
+**Fixed.**
+
+| where | before | after | measured |
+|---|---|---|---|
+| comments panel (`viewer/chrome/src/ui/comments-panel.tsx`) drew one card per thread, and a selection re-rendered every card | O(threads) DOM and render per open and per selection | O(cards in view); cards memoized | 2,000 comments: open 1.40 s [1.42 1.40 1.39] -> 95 ms [74 95 168], 62,316 -> 706 DOM nodes, select a card 0.66-0.79 s -> 0-0.18 s (the camera flying to the page). 20,000 comments: open 69 s (one 64 s frame), 620,316 DOM nodes, 790 MB heap -> 199 ms [236 156 199], 706 nodes, 64 MB; a click on a card did not get through in 30 s -> 50-113 ms |
+| search panel (`search-panel.tsx`) drew one row per hit and re-rendered them all on every progress update and every next/previous | O(hits) per update, so O(hits²) over a search | O(rows in view) per update | 12,000 hits on 1,000 pages: long-frame time during the search 5.5 s [5.5 5.9 5.0] -> 0 ms [0 56 0], search done 5.8 -> 2.1 s, next hit 143-288 ms -> 0. 10,000 hits on 10,000 pages: 22.6 s -> 0 [0 0 55 ms], done 25.8 -> 13.1 s [13.1 11.7 18.3], next hit 189-456 ms -> 0 |
+| `VirtualGroups` (`virtual-groups.tsx`) + `createRowHeights` (`core/ui/src/row-heights.ts`) | - | rows of measured, varying height in a Fenwick tree: offset, row at offset and height change O(log n) | the list both panels now use; sticky page headings kept |
+| outline reading position (`plugins/outline/src/controller.ts`) looked each bookmark's page up with `ctx.getPage(ref)` | was O(bookmarks × pages) per outline change and O(pages) per read, while `getPage` scanned the page list; with the kernel's page index (above) O(bookmarks) lookups through `getPage` | one `Map` by object number per page list | `test/perf/bigo.test.ts`, first reading position at 1,000 / 10,000 bookmarks and pages: 27 / 1,652 ms with the old `getPage`; 1.3-2.1 / 12.7-14.5 ms with the kernel's index; 0.9-1.0 / 3.1-3.5 ms with this change. 1,000 reads during a scroll: 17 / 153 ms with the old `getPage`, about 1 ms at both sizes now either way |
+
+The stress bench with the panels closed (the path these changes do not touch),
+`stress.mjs --impl base,new --runs 3`, builds interleaved, median [runs]:
+
+| document | metric | before | after |
+|---|---|--:|--:|
+| long-10000-a2.pdf | fast scroll: frames > 16.7 ms (%) | 0.0 [12.8 0.0 0.0] | 0.1 [19.0 0.0 0.1] |
+| long-10000-a2.pdf | fast scroll: blank visible pages (%) | 0.0 [2.4 0.0 0.0] | 0.0 [4.1 0.0 0.0] |
+| long-10000-a2.pdf | zoom out: frames > 16.7 ms (%) | 0.0 [13.2 0.0 0.0] | 0.6 [9.2 0.0 0.6] |
+| long-10000-a2.pdf | time to first page (ms) | 2489 [2489 3392 1567] | 1700 [4109 1700 1652] |
+| report-500.pdf | fast scroll: frames > 16.7 ms (%) | 1.8 [0.0 2.0 1.8] | 0.1 [0.0 1.1 0.1] |
+| report-500.pdf | zoom out: frames > 16.7 ms (%) | 1.2 [1.2 0.0 1.9] | 1.2 [1.2 1.2 0.6] |
+| report-500.pdf | scroll back: page paint p95 (ms) | 77 [52 77 79] | 53 [51 65 53] |
+
+The same within the spread, as expected: the first pair of runs on
+long-10000 ran while another job loaded the machine, and moved both builds
+alike. An earlier set of runs under heavier load (load average above 10)
+spread wider still, in both directions.
+
+Reproduce: the panel and search timings come from small Playwright drivers that
+open the panel (or search), wait until no long animation frame has been seen
+for 1 s, and sum the `long-animation-frame` entries; the outline numbers from
+`BIGO=1 pnpm vitest run test/perf --silent=false` in `packages/plugins/outline`.
+`packages/viewer/main/test/long-lists.test.ts` checks that both panels draw a
+screenful of rows on a 150-page document with 300 comments and 600 hits, and
+still bring a far selected card or active hit into view.
+
+**Left, outside this area.** After the panel stops drawing every card, the
+50-110 ms left in a selection on 20,000 comments is the annotation plugin:
+`blockersOf` (`plugins/annotation/src/services/authority.ts`) scans every
+annotation of the document for each card's delete check, and `groupOf`
+(`core/annotation/src/record/identity.ts`) and the thread index's layout
+signature run per change (profiled on the build before the core audit above,
+which changed some of these paths). `ctx.getPage(ref)`
+(`core/main/src/page-of.ts`) is O(1) since that audit; it did not show in any
+profile of this area's paths before it either (the stage and render plugins
+call it a few times per interaction, not per frame). Opening the 10,000-page
+fixture takes 2-5 s to the first page against about 1.2 s at 1,000 pages; a
+main-thread profile of the open shows about 1.5 s of JavaScript in all, little
+of it in this area's code (the layout of 10,000 pages is 19 ms), so the rest
+is the engine worker's, not looked into here.
