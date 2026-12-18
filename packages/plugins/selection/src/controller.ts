@@ -174,6 +174,21 @@ export function createSelectionController(ctx: PluginContext<SelectionModel, Sel
     return glyph === position.glyph ? position : { page: position.page, glyph };
   }
 
+  /**
+   * A page's segments when the whole page is selected, built once per layout: a drag over many
+   * pages rebuilds its two end pages on each move, and the pages between keep theirs (the same
+   * array, so what draws them has nothing new to draw).
+   */
+  const wholePages = new WeakMap<TextLayout, readonly SelectionSegment[]>();
+  const wholePage = (layout: TextLayout): readonly SelectionSegment[] => {
+    let segments = wholePages.get(layout);
+    if (!segments) {
+      segments = layout.segments({ start: 0, count: layout.charCount });
+      wholePages.set(layout, segments);
+    }
+    return segments;
+  };
+
   /** Rebuild merged line segments for every loaded page in the span; warm the
    *  rest. Clears when an endpoint's page has left the registry: a range
    *  across a structural edit is meaningless. */
@@ -200,7 +215,10 @@ export function createSelectionController(ctx: PluginContext<SelectionModel, Sel
       }
       const from = i === startPageIndex ? start.glyph : 0;
       const to = i === endPageIndex ? end.glyph : textLayout.charCount - 1;
-      segments[page.objectNumber] = textLayout.segments({ start: from, count: to - from + 1 });
+      segments[page.objectNumber] =
+        from === 0 && to === textLayout.charCount - 1
+          ? wholePage(textLayout)
+          : textLayout.segments({ start: from, count: to - from + 1 });
     }
     ctx.state.update(setSelection, clamped, segments);
   }
