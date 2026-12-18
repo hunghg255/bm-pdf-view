@@ -5,6 +5,7 @@
  */
 import type { DocumentEvent } from '@bm-pdf-view/core';
 import {
+  tabOrderOf,
   formWidget,
   toPageRef,
   type FormField,
@@ -13,6 +14,7 @@ import {
 } from '@bm-pdf-view/engine-core/runtime';
 import { describe, expect, it } from 'vitest';
 
+import { fillItems } from '../../src/read/fill-items';
 import {
   foldFormEvent,
   indexFields,
@@ -56,6 +58,14 @@ const field = (objectNumber: number, page: number, value: string): FormField =>
     kind: 'text',
     readOnly: false,
     required: false,
+    assignment: { kind: 'unassigned' },
+    purpose: null,
+    placeholder: null,
+    maxLength: null,
+    multiline: false,
+    password: false,
+    comb: false,
+    format: null,
     valueEntry: { kind: 'scalar', value },
     widgets: [formWidget(objectNumber + 1, toPageRef(page)), formWidget(objectNumber + 2, toPageRef(page))],
     value,
@@ -112,6 +122,29 @@ describe.skipIf(!process.env['BIGO'])('form scaling', () => {
         for (let page = 1000; page < 1000 + pages; page++) pageWidgetsOf(index, page);
       });
       expect(Object.keys(pageWidgetsOf(index, 1000)).length).toBe(2 * Math.ceil(count / pages));
+      // A value set, and the fill items of the 8 pages on screen, as each reads them after it.
+      const yes = () => true;
+      const items = time(11, (run) => {
+        index = foldFormEvent(index, valueSet(snapshot, (run * 13) % count, `x${run}`)) as FieldIndex;
+        for (let page = 1000; page < 1008; page++) {
+          fillItems(index, page, pageWidgetsOf(index, page), yes, yes);
+        }
+      });
+      // A scroll through the whole document, each page's fill items read once.
+      const scrollItems = time(3, () => {
+        for (let page = 1000; page < 1000 + Math.min(pages, 2_000); page++) {
+          fillItems(index, page, pageWidgetsOf(index, page), yes, yes);
+        }
+      });
+      // The tab order, read again after a change.
+      const layouts = Array.from({ length: pages }, (_, i) => ({ index: i, ref: toPageRef(1000 + i) }));
+      const tab = time(5, () => {
+        tabOrderOf(index.snapshot!.widgets, layouts as never);
+      });
+      console.log(
+        `[bigo] form F=${count}: value set + fill items of 8 pages ${items.toFixed(3)} ms, ` +
+          `fill items of ${Math.min(pages, 2_000)} pages scrolled ${scrollItems.toFixed(1)} ms, tab order ${tab.toFixed(2)} ms`,
+      );
       console.log(
         `[bigo] form F=${count} W=${count * 2} P=${pages}: value set ${fold.toFixed(3)} ms, ` +
           `value set + 8 pages ${mounted.toFixed(3)} ms, scroll all pages ${scroll.toFixed(1)} ms`,

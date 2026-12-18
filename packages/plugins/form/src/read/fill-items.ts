@@ -51,6 +51,7 @@ import { isEmpty } from './fields';
 import type { GroupLook } from '../services/groups';
 import {
   fieldKeyOf,
+  fieldWidgetsOnPage,
   holdsMark,
   isImageField,
   type FieldIndex,
@@ -481,30 +482,31 @@ export function fillItems(
 ): FormWidgetItem[] {
   if (!index.snapshot || !widgets) return [];
   const items: FormWidgetItem[] = [];
-  for (const field of index.snapshot.fields) {
-    for (const widget of field.widgets) {
-      if (widget.page?.objectNumber !== pageObjectNumber) continue;
-      const placed = widgets[widget.objectNumber];
-      if (!placed) continue;
-      const item = projectWidget(
-        field,
-        widget.objectNumber,
-        placed,
-        mayFillByHand(field),
-        mayFill(field),
-        {
-          // The field's boxes on every page: a mark on another page fills the field in too.
-          marked: holdsMark(index, field),
-          inGroup: sources.groupPositionOf?.(widget.objectNumber) ?? null,
-          owner: ownerOf(field, sources),
-          tint: sources.tintOf?.(field) ?? null,
-          purposeLabel: sources.purposeLabelOf?.(field.purpose) ?? null,
-          signingDateHint: sources.signingDateHint ?? null,
-          previewed: sources.previewedWidget === widget.objectNumber,
-        },
-      );
-      if (item) items.push(item);
-    }
+  const { fields } = index.snapshot;
+  const places = fieldWidgetsOnPage(fields, pageObjectNumber);
+  for (let at = 0; at < places.length; at += 2) {
+    const field = fields[places[at]!]!;
+    const widget = field.widgets[places[at + 1]!]!;
+    const placed = widgets[widget.objectNumber];
+    if (!placed) continue;
+    const item = projectWidget(
+      field,
+      widget.objectNumber,
+      placed,
+      mayFillByHand(field),
+      mayFill(field),
+      {
+        // The field's boxes on every page: a mark on another page fills the field in too.
+        marked: holdsMark(index, field),
+        inGroup: sources.groupPositionOf?.(widget.objectNumber) ?? null,
+        owner: ownerOf(field, sources),
+        tint: sources.tintOf?.(field) ?? null,
+        purposeLabel: sources.purposeLabelOf?.(field.purpose) ?? null,
+        signingDateHint: sources.signingDateHint ?? null,
+        previewed: sources.previewedWidget === widget.objectNumber,
+      },
+    );
+    if (item) items.push(item);
   }
   return items;
 }

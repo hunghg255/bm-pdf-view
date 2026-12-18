@@ -122,6 +122,38 @@ export function indexLoadedFields(previous: FieldIndex, snapshot: FormSnapshot):
 export const pictureVersionOf = (index: FieldIndex, annotObjectNumber: number): number =>
   index.pictureVersions[annotObjectNumber] ?? 0;
 
+/**
+ * Each page's fields' widgets, in field order and each field's widget order: pairs of a field's
+ * place in the list and the widget's place in the field, flat.
+ */
+const widgetsByPage = new WeakMap<readonly FormField[], Map<number, number[]>>();
+
+const NO_PLACES: readonly number[] = [];
+
+/**
+ * Where the widgets of the fields on one page are, as a walk over every field's widgets meets
+ * them: built once per list of fields, so each page that reads its items reads its own, not the
+ * whole form.
+ */
+export function fieldWidgetsOnPage(fields: readonly FormField[], pageObjectNumber: number): readonly number[] {
+  let pages = widgetsByPage.get(fields);
+  if (!pages) {
+    pages = new Map();
+    for (let at = 0; at < fields.length; at++) {
+      const widgets = fields[at]!.widgets;
+      for (let place = 0; place < widgets.length; place++) {
+        const page = widgets[place]!.page?.objectNumber;
+        if (page === undefined) continue;
+        const list = pages.get(page);
+        if (list) list.push(at, place);
+        else pages.set(page, [at, place]);
+      }
+    }
+    widgetsByPage.set(fields, pages);
+  }
+  return pages.get(pageObjectNumber) ?? NO_PLACES;
+}
+
 /** Replace a field by key, or append it when it is new. */
 export function upsertFields(index: FieldIndex, fields: readonly FormField[]): FieldIndex {
   if (!index.snapshot || fields.length === 0) return index;
@@ -140,13 +172,24 @@ export function upsertFields(index: FieldIndex, fields: readonly FormField[]): F
     }
   }
   const snapshot = { ...index.snapshot, fields: next };
-  return sameLookups ? { ...index, snapshot } : reindex(index, snapshot);
+  if (!sameLookups) return reindex(index, snapshot);
+  // Every widget is where it was, on the page it was on: the pages' widgets hold.
+  const pages = widgetsByPage.get(index.snapshot.fields);
+  if (pages) widgetsByPage.set(next, pages);
+  return { ...index, snapshot };
 }
 
+/** The same name and the same widgets, each on the same page. */
 const sameNameAndWidgets = (left: FormField, right: FormField): boolean =>
   left.name === right.name &&
   left.widgets.length === right.widgets.length &&
-  left.widgets.every((widget, at) => widget.objectNumber === right.widgets[at]!.objectNumber);
+  left.widgets.every((widget, at) => {
+    const other = right.widgets[at]!;
+    return (
+      widget.objectNumber === other.objectNumber &&
+      widget.page?.objectNumber === other.page?.objectNumber
+    );
+  });
 
 const widgetNumber = (widget: WidgetAnnotation): number =>
   widget.ref.kind === 'objectNumber' ? widget.ref.objectNumber : 0;
