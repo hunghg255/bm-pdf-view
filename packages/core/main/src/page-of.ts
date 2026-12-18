@@ -13,7 +13,30 @@ import type { PageInfo } from './types';
 /** What `ctx.getPage` reads: the page `page` names in `pages`, or null. */
 export function findPage(pages: readonly PageInfo[], page: PageRef | number): PageInfo | null {
   if (typeof page === 'number') return pages[page] ?? null;
-  return pages.find((pageInfo) => pageRefsEqual(pageInfo.ref, page)) ?? null;
+  const found = byObjectNumber(pages).get(page.objectNumber);
+  return found && pageRefsEqual(found.ref, page) ? found : null;
+}
+
+/**
+ * Each page list's pages by object number, built once per list: every layer,
+ * read and search hit looks its page up, and a walk of 10,000 pages for each
+ * is what made those reads slow. The first page with a number wins, as a walk
+ * finds it. A list is replaced, not changed, when pages change; one that grew
+ * or shrank in place is indexed again.
+ */
+const indexes = new WeakMap<readonly PageInfo[], { length: number; pages: Map<number, PageInfo> }>();
+
+function byObjectNumber(pages: readonly PageInfo[]): ReadonlyMap<number, PageInfo> {
+  let index = indexes.get(pages);
+  if (!index || index.length !== pages.length) {
+    const byNumber = new Map<number, PageInfo>();
+    for (const page of pages) {
+      if (!byNumber.has(page.ref.objectNumber)) byNumber.set(page.ref.objectNumber, page);
+    }
+    index = { length: pages.length, pages: byNumber };
+    indexes.set(pages, index);
+  }
+  return index.pages;
 }
 
 /** What `ctx.pageOf` resolves: the page `page` names in `pages`. Throws `not-found` when there is none. */
