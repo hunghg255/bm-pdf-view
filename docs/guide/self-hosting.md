@@ -44,7 +44,7 @@ export function App() {
 
 - **`Content-Type: application/wasm`.** The engine compiles the wasm while it downloads (streaming compilation); with another type it waits for the whole file.
 - **Compression.** Serve it brotli (or gzip) compressed; precompress at build time if your server supports it.
-- **Long-lived caching on a versioned URL.** Bundlers put a content hash in the file name, so the file never changes under its URL: `Cache-Control: public, max-age=31536000, immutable`. If you copy the files yourself under a fixed name, put the package version in the path (`/pdf/0.3.0/embedpdf.wasm`) and cache it the same way.
+- **Long-lived caching on a versioned URL.** Bundlers put a content hash in the file name, so the file never changes under its URL: `Cache-Control: public, max-age=31536000, immutable`. If you copy the files yourself under a fixed name, put the package version in the path (`/pdf/0.5.0/embedpdf.wasm`) and cache it the same way.
 - **Same origin, same URL every time.** Chromium keeps the compiled machine code of a wasm module in its code cache, keyed by the URL it was fetched from, once the module has been used for a while. On the next visit the engine skips both the download (HTTP cache) and most of the compilation (code cache). A URL that changes per visit (a cache-busting query string, a fresh `blob:` URL) or a response that is not cacheable loses both.
 
 The page fetches and compiles the wasm and hands the compiled module to the engine's worker, so the download starts with the worker script instead of after it. Where the page cannot compile WebAssembly (a CSP without `'wasm-unsafe-eval'` for the page, or the wasm on another origin without CORS), the worker fetches and compiles it itself, as before.

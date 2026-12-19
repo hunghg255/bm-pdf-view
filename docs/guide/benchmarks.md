@@ -193,6 +193,29 @@ node bench/coldstart/coldstart.mjs --runs 3 --query 'warmup&shared&again'   # bo
 node bench/browser/stress.mjs --impl pdfjs,ours --pdf report-500.pdf --quick
 ```
 
+## Scaling with document size
+
+An audit of every layer looked for work that grows faster than the document: per-frame or per-event scans over all pages, annotations or fields, O(n²) loops, and unbounded copies. Each fix was measured before and after at scale and kept only if results were identical. Selected results (full table and the `BIGO=1` micro-benchmarks: `bench/RESULTS.md`, "Algorithmic audit"):
+
+| Case | Before | After |
+|---|--:|--:|
+| Engine: 8,000 queued reads (enqueue + drain) | 24 s | 0.09 s |
+| Engine: text of 10,000 pages at once | 44.6 s | 15.1 s |
+| Engine: second search over 2,500 pages | 4.1 s | 0.02 s |
+| Engine: page list of a 10,000-page document | 804 ms | 175 ms |
+| Engine: signature analysis, 8,000 form fields | 7.9 s | 0.15 s |
+| Delete 1,000 of 20,000 annotations | 12.5 s | 23 ms |
+| Every page's annotation list after a hover (20,000 annotations, 10,000 pages) | 21 s | 2.5 ms |
+| Mount 10,000 pages with 40,000 form widgets | 5.6 s | 24 ms |
+| Text selection across 30 long pages, per pointer move | 27.7 ms | 0.86 ms |
+| Open the comments panel, 20,000 comments | 69 s | 0.2 s |
+| Search 10,000 pages: main-thread time blocked | 22.6 s | 0 |
+| Outline reading position, 10,000 bookmarks | 1.65 s | 3 ms |
+
+Already linear or better and unchanged: the visible-page query (binary search over prefix sums), layout (memoized, not per frame), page transfer between worker and page (transferred, not copied). Fast scroll and zoom hold 60 fps at 10,000 pages.
+
+Still super-linear, in PDFium itself (needs a native change): `CPDF_Document::GetPageIndex` walks the page tree, so deleting or moving a page in a 10,000-page document takes seconds; and documents with thousands of form fields rebuild the form and signature models after every write.
+
 ## Fixtures
 
 `bench/fixtures/gen.py` generates the documents (into the git-ignored `bench/out/fixtures`):

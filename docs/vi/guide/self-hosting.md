@@ -44,7 +44,7 @@ export function App() {
 
 - **`Content-Type: application/wasm`.** Engine biên dịch wasm trong lúc tải (biên dịch streaming); với kiểu khác nó phải chờ tải xong cả tệp.
 - **Nén.** Phục vụ dạng nén brotli (hoặc gzip); nén sẵn lúc build nếu máy chủ hỗ trợ.
-- **Cache dài hạn trên URL có phiên bản.** Bundler đặt mã băm nội dung vào tên tệp, nên tệp không bao giờ đổi dưới URL của nó: `Cache-Control: public, max-age=31536000, immutable`. Nếu bạn tự chép tệp với tên cố định, hãy đưa phiên bản gói vào đường dẫn (`/pdf/0.3.0/embedpdf.wasm`) và cache như vậy.
+- **Cache dài hạn trên URL có phiên bản.** Bundler đặt mã băm nội dung vào tên tệp, nên tệp không bao giờ đổi dưới URL của nó: `Cache-Control: public, max-age=31536000, immutable`. Nếu bạn tự chép tệp với tên cố định, hãy đưa phiên bản gói vào đường dẫn (`/pdf/0.5.0/embedpdf.wasm`) và cache như vậy.
 - **Cùng origin, cùng URL mỗi lần.** Chromium giữ mã máy đã biên dịch của module wasm trong code cache, theo URL đã tải, sau khi module được dùng một lúc. Ở lần truy cập sau, engine bỏ qua cả việc tải (HTTP cache) lẫn phần lớn việc biên dịch (code cache). URL đổi theo mỗi lần truy cập (query string chống cache, URL `blob:` mới) hoặc phản hồi không cache được sẽ mất cả hai.
 
 Trang tải và biên dịch wasm rồi chuyển module đã biên dịch cho worker của engine, nên việc tải bắt đầu cùng lúc với script worker thay vì sau nó. Khi trang không biên dịch được WebAssembly (CSP của trang thiếu `'wasm-unsafe-eval'`, hoặc wasm ở origin khác không có CORS), worker tự tải và biên dịch như trước.

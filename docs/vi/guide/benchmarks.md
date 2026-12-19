@@ -193,6 +193,29 @@ node bench/coldstart/coldstart.mjs --runs 3 --query 'warmup&shared&again'   # kh
 node bench/browser/stress.mjs --impl pdfjs,ours --pdf report-500.pdf --quick
 ```
 
+## Mở rộng theo kích thước tài liệu
+
+Một lượt rà soát mọi tầng đã tìm các việc tăng nhanh hơn kích thước tài liệu: quét toàn bộ trang, chú thích hay trường biểu mẫu ở mỗi khung hình hoặc mỗi sự kiện, vòng lặp O(n²), và các bản sao không giới hạn. Mỗi bản sửa được đo trước và sau ở quy mô lớn và chỉ được giữ khi kết quả giống hệt. Một số kết quả (bảng đầy đủ và các micro-benchmark `BIGO=1`: `bench/RESULTS.md`, mục "Algorithmic audit"):
+
+| Trường hợp | Trước | Sau |
+|---|--:|--:|
+| Engine: 8.000 lệnh đọc trong hàng đợi (xếp + chạy hết) | 24 giây | 0,09 giây |
+| Engine: lấy văn bản 10.000 trang cùng lúc | 44,6 giây | 15,1 giây |
+| Engine: tìm lần hai trên 2.500 trang | 4,1 giây | 0,02 giây |
+| Engine: danh sách trang của tài liệu 10.000 trang | 804 ms | 175 ms |
+| Engine: phân tích chữ ký, 8.000 trường biểu mẫu | 7,9 giây | 0,15 giây |
+| Xoá 1.000 trong 20.000 chú thích | 12,5 giây | 23 ms |
+| Danh sách chú thích của mọi trang sau khi rê chuột (20.000 chú thích, 10.000 trang) | 21 giây | 2,5 ms |
+| Hiện 10.000 trang có 40.000 widget biểu mẫu | 5,6 giây | 24 ms |
+| Bôi chọn văn bản qua 30 trang dài, mỗi lần di chuột | 27,7 ms | 0,86 ms |
+| Mở panel bình luận, 20.000 bình luận | 69 giây | 0,2 giây |
+| Tìm trên 10.000 trang: thời gian luồng chính bị chặn | 22,6 giây | 0 |
+| Vị trí đang đọc trong mục lục, 10.000 mục | 1,65 giây | 3 ms |
+
+Vốn đã tuyến tính hoặc tốt hơn và không đổi: tìm trang đang hiện (tìm kiếm nhị phân trên tổng dồn), layout (có memo, không tính mỗi khung hình), chuyển ảnh trang giữa worker và trang (chuyển quyền sở hữu, không sao chép). Cuộn nhanh và zoom giữ 60 fps ở 10.000 trang.
+
+Còn siêu tuyến tính, nằm trong chính PDFium (cần sửa mã native): `CPDF_Document::GetPageIndex` duyệt cây trang, nên xoá hoặc di chuyển một trang trong tài liệu 10.000 trang mất vài giây; và tài liệu có hàng nghìn trường biểu mẫu dựng lại mô hình biểu mẫu và chữ ký sau mỗi lần ghi.
+
 ## Tài liệu thử
 
 `bench/fixtures/gen.py` sinh các tài liệu (vào `bench/out/fixtures`, đã bị git bỏ qua):
