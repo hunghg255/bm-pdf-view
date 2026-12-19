@@ -1,6 +1,6 @@
 {
   "name": "@bm-pdf-view/plugin-actions",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "description": "PDF actions for EmbedPDF: runs what a document does by itself, such as its buttons, its scripts and printing.",
   "type": "module",
