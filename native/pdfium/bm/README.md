@@ -41,9 +41,15 @@ bm/link-runtime.sh out/bm/opt/obj out/bm/stage-final
 ```
 
 The four files in the output dir drop into
-`packages/engine/runtime/npm/wasm32/lib/` as they are: same names, same exports
-(`exported-functions.txt` is the 3.6.0 list, in the same order), same
+`packages/engine/runtime/npm/wasm32/lib/` as they are: same names, same
 `createPdfRuntimeWasm` factory.
+
+The runtime exports only the functions the packages, their tests and tools call:
+`exported-functions.txt`, 630 of the 1073 of 3.6.0 (`exported-functions.upstream.txt`,
+in the same order). An export keeps all the code behind it, so the other 443 cost
+0.5 MB. To call another function, add it to `exported-functions.txt` and link again;
+`pnpm check:pdfium-exports` fails when the code names one the wasm lacks.
+See [Fewer exports](#fewer-exports).
 
 The knobs (environment variables) are listed at the top of each script.
 
@@ -55,13 +61,14 @@ The knobs (environment variables) are listed at the top of each script.
 - `link-runtime.sh`
   - `BM_LINK_FLAGS`: default `-O3 -sASSERTIONS=0 -mbulk-memory -mnontrapping-fptoint`;
     the value `baseline` uses the 3.6.0 flags.
+  - `BM_EXPORTS`: `used` (default) or `all`, the 3.6.0 list.
 
 Reproducing the shipped 3.6.0 runtime (checked here, all four files byte-identical
 to `@embedpdf/engine-runtime-wasm32@3.6.0`):
 
 ```sh
 BM_CFLAGS="" BM_PATCH_DEPS=0 BM_PATCH_SRC=0 BM_JPEG_REDUCED=0 BM_JPX_EDGE=0 BM_STREAM_VIEWS=0 bm/build-lib.sh release
-BM_LINK_FLAGS=baseline bm/link-runtime.sh out/bm/release/obj out/bm/stage-release
+BM_EXPORTS=all BM_LINK_FLAGS=baseline bm/link-runtime.sh out/bm/release/obj out/bm/stage-release
 ```
 
 Benchmarks and pixel checks (run from `bm-pdf-view/`):
@@ -530,3 +537,27 @@ needs the worker/tile cache above the runtime. The final runtime renders a
 300 dpi colour scan:
 - as a thumbnail in about 27 ms (base 78 ms)
 - at 1x in about 31 ms (base 91 ms)
+
+## Fewer exports
+
+Measured on 2026-12-22, same objects, only the link differs:
+
+| link | wasm | gzip -9 | brotli 11 | glue (node) |
+|---|--:|--:|--:|--:|
+| all 1073 exports (0.5.0's list) | 8.44 MB | 3.43 MB | 2.59 MB | 264 KB |
+| the 630 used (shipped) | 7.94 MB | 3.25 MB | 2.46 MB | 189 KB |
+| the 630, linked with `-Oz` | 7.81 MB | 3.22 MB | 2.45 MB | 188 KB |
+
+The runtime starts in 38 ms instead of 47 (Node, median of 6 rounds, both orders); render,
+text and open times are the same within noise. Every output is byte for byte that of 0.5.0
+(`scripts/golden`: 773 documents in Node, 15 in Chromium).
+
+Tried and not used:
+
+- **`-Os`/`-Oz` at link:** nothing to gain once compressed, and it trades speed.
+- **[wasmshake](https://www.npmjs.com/package/wasmshake) 0.10.0, static passes** (zero
+  trimming, identical code folding, its optimizer) on the shipped wasm: 7.94 -> 7.93 MB,
+  not smaller compressed. The linker has already dropped what nothing reaches.
+- **wasmshake's profile mode** (also `wasm-split`): removes every function that a trial
+  run did not call. A PDF that needs one of them would then trap, so it is not an option
+  for documents nobody has seen.

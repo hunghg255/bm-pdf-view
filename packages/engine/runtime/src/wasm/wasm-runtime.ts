@@ -309,6 +309,13 @@ function createWasmFunctions(module: EmscriptenModule): PdfFunctions {
   // united across every function, are more than the compiler can represent.
   const signatures: Readonly<Record<string, PdfFunctionSignature>> = pdfFunctionSignatures;
   for (const [name, signature] of Object.entries(signatures)) {
+    if (typeof module[`_${name}`] !== 'function') {
+      // The wasm exports only what the engine calls (native/pdfium/bm/exported-functions.txt).
+      out[name] = () => {
+        throw new Error(`${name} is not in this build of the PDFium runtime`);
+      };
+      continue;
+    }
     const hasI64Params = signature.params.some((p) => p.wasm.kind === 'i64');
     const bridge =
       (call: (...args: unknown[]) => unknown) =>
@@ -329,7 +336,7 @@ function createWasmFunctions(module: EmscriptenModule): PdfFunctions {
       out[name] = bridge(
         module.cwrap(name, signature.result ? signature.result.wasm.cwrap : null, paramTypes),
       );
-    } else if (typeof module[`_${name}`] === 'function') {
+    } else {
       out[name] = bridge(module[`_${name}`].bind(module));
     }
   }

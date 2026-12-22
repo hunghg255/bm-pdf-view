@@ -19,6 +19,7 @@
     "clean": "pnpm -r --parallel run clean",
     "fixtures": "node scripts/fetch-fixtures.mjs",
     "check:plugin-boundaries": "node tooling/build/src/check-plugin-boundaries.mjs",
+    "check:pdfium-exports": "node scripts/check-pdfium-exports.mjs",
     "smoke": "node scripts/smoke.mjs",
     "registry:build": "node registry/scripts/build-registry.mjs && cd registry && npx --yes shadcn@latest build registry.json -o public/r",
     "registry:serve": "npx --yes serve registry/public -l 4545 --cors",

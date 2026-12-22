@@ -4,7 +4,7 @@ The engine has three files besides your JavaScript:
 
 | File | Size | What it is |
 | :-- | :-- | :-- |
-| `embedpdf.wasm` | ~8.4 MB (3.4 MB gzip) | PDFium compiled to WebAssembly |
+| `embedpdf.wasm` | ~7.9 MB (3.2 MB gzip) | PDFium compiled to WebAssembly |
 | `embedpdf-worker.js` | small | The engine's Web Worker |
 | `encoder-worker.js` | small | The image-encoder worker pool (thumbnails, image export) |
 
@@ -40,7 +40,7 @@ export function App() {
 
 ## Caching and compression {#caching}
 
-`embedpdf.wasm` is most of what a first visit downloads (8.4 MB raw, 3.4 MB gzip, 2.5 MB brotli), so how you serve it decides the cold start more than anything else:
+`embedpdf.wasm` is most of what a first visit downloads (7.9 MB raw, 3.2 MB gzip, 2.5 MB brotli), so how you serve it decides the cold start more than anything else:
 
 - **`Content-Type: application/wasm`.** The engine compiles the wasm while it downloads (streaming compilation); with another type it waits for the whole file.
 - **Compression.** Serve it brotli (or gzip) compressed; precompress at build time if your server supports it.
