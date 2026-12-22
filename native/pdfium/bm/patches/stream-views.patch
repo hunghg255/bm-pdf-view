@@ -1,0 +1,95 @@
+diff --git a/core/fpdfapi/parser/cpdf_base_document.cpp b/core/fpdfapi/parser/cpdf_base_document.cpp
+index 26ca0d5..4a14743 100644
+--- a/core/fpdfapi/parser/cpdf_base_document.cpp
++++ b/core/fpdfapi/parser/cpdf_base_document.cpp
+@@ -88,6 +88,9 @@ CPDF_Parser::Error CPDF_BaseDocument::LoadBaseDoc(
+   // Nothing is walked eagerly; a layer that touches an object nobody has
+   // loaded yet triggers its parse, once, into this shared cache.
+   Freeze();
++  // bm-pdf-view(stream-views): the base keeps its file open for as long as it
++  // lives, and every layer over it keeps the base.
++  GetParser()->SetStreamsViewFile();
+   return CPDF_Parser::SUCCESS;
+ }
+ 
+diff --git a/core/fpdfapi/parser/cpdf_parser.cpp b/core/fpdfapi/parser/cpdf_parser.cpp
+index 7c25ffd..5bed05e 100644
+--- a/core/fpdfapi/parser/cpdf_parser.cpp
++++ b/core/fpdfapi/parser/cpdf_parser.cpp
+@@ -1286,6 +1286,11 @@ RetainPtr<IFX_SeekableReadStream> CPDF_Parser::GetFileAccess() const {
+   return syntax_ ? syntax_->GetFileAccess() : nullptr;
+ }
+ 
++// bm-pdf-view(stream-views)
++void CPDF_Parser::SetStreamsViewFile() {
++  syntax_->SetStreamsViewFile();
++}
++
+ uint32_t CPDF_Parser::GetFirstPageNo() const {
+   return linearized_ ? linearized_->GetFirstPageNo() : 0;
+ }
+diff --git a/core/fpdfapi/parser/cpdf_parser.h b/core/fpdfapi/parser/cpdf_parser.h
+index 0cf4fc4..a70ddf4 100644
+--- a/core/fpdfapi/parser/cpdf_parser.h
++++ b/core/fpdfapi/parser/cpdf_parser.h
+@@ -131,6 +131,8 @@ class CPDF_Parser {
+   // EmbedPDF(layer-open): a layer reads the base file's bytes before its
+   // delta.
+   RetainPtr<IFX_SeekableReadStream> GetFileAccess() const;
++  // bm-pdf-view(stream-views): see CPDF_SyntaxParser::SetStreamsViewFile().
++  void SetStreamsViewFile();
+   uint32_t GetFirstPageNo() const;
+   const CPDF_LinearizedHeader* GetLinearizedHeader() const {
+     return linearized_.get();
+diff --git a/core/fpdfapi/parser/cpdf_syntax_parser.cpp b/core/fpdfapi/parser/cpdf_syntax_parser.cpp
+index e4a2fbb..51096ca 100644
+--- a/core/fpdfapi/parser/cpdf_syntax_parser.cpp
++++ b/core/fpdfapi/parser/cpdf_syntax_parser.cpp
+@@ -863,8 +863,21 @@ RetainPtr<CPDF_Stream> CPDF_SyntaxParser::ReadStream(
+     }
+   }
+ 
++  // bm-pdf-view(stream-views): the object holder keeps every object it parsed,
++  // so a copy here stays for as long as the document is open: paging through a
++  // scanned document copied the whole file into the heap, image by image. A
++  // small stream is still copied (reading it is cheaper than the view), and so
++  // is a range past the end of the file, whose read fails here as before.
++  static constexpr FX_FILESIZE kMinViewSize = 32 * 1024;
++  const bool view_file =
++      streams_view_file_ && substream && len >= kMinViewSize &&
++      len <= GetValidator()->GetSize() - header_offset_ - streamStartPos;
++
+   RetainPtr<CPDF_Stream> stream;
+-  if (substream) {
++  if (view_file) {
++    stream =
++        pdfium::MakeRetain<CPDF_Stream>(std::move(substream), std::move(dict));
++  } else if (substream) {
+     // It is unclear from CPDF_SyntaxParser's perspective what object
+     // `substream` is ultimately holding references to. To avoid unexpectedly
+     // changing object lifetimes by handing `substream` to `stream`, make a
+diff --git a/core/fpdfapi/parser/cpdf_syntax_parser.h b/core/fpdfapi/parser/cpdf_syntax_parser.h
+index 5be7827..07d2743 100644
+--- a/core/fpdfapi/parser/cpdf_syntax_parser.h
++++ b/core/fpdfapi/parser/cpdf_syntax_parser.h
+@@ -93,6 +93,12 @@ class CPDF_SyntaxParser {
+     trailer_ends_ = trailer_ends;
+   }
+ 
++  // bm-pdf-view(stream-views): from now on a large stream is a view of its
++  // range of the file, read each time it is used, instead of a copy of the
++  // bytes made as it is parsed. Only for a file that outlives every object
++  // parsed from it.
++  void SetStreamsViewFile() { streams_view_file_ = true; }
++
+  private:
+   enum class WordType : bool { kWord, kNumber };
+ 
+@@ -133,6 +139,7 @@ class CPDF_SyntaxParser {
+   FX_FILESIZE buf_offset_ = 0;
+   uint32_t word_size_ = 0;
+   uint32_t read_buffer_size_ = CPDF_Stream::kFileBufSize;
++  bool streams_view_file_ = false;  // bm-pdf-view(stream-views)
+   std::array<uint8_t, 257> word_buffer_ = {};
+ 
+   // The syntax parser records traversed trailer end byte offsets here.

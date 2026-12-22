@@ -24,8 +24,11 @@
 #                    resolution (their edges did not match a full decode: the
 #                    last column/row was dropped, and the reduced samples are
 #                    not area means; see README).
+#   BM_STREAM_VIEWS=0  leave out reading large streams from the file each time
+#                    they are used (each was copied into the heap for as long
+#                    as the document is open; see README).
 # BM_CFLAGS="" BM_PATCH_DEPS=0 BM_PATCH_SRC=0 BM_JPEG_REDUCED=0 BM_JPX_EDGE=0
-# reproduces the upstream release library byte for byte.
+# BM_STREAM_VIEWS=0 reproduces the upstream release library byte for byte.
 #
 # The gn args are the fork's own (scripts/embedpdf-runtime/build-target.sh,
 # wasm32 case); only the compiler flags differ.
@@ -115,6 +118,8 @@ src_patch jpeg-reduced-decode-edge.patch "${BM_JPEG_REDUCED:-1}"
 src_patch stretch-wasm-simd.patch "${BM_PATCH_SRC:-1}"
 # A correctness fix (JPX edges at reduced resolution), not a speed-up: BM_JPX_EDGE=0 leaves it out.
 src_patch jpx-reduced-edge.patch "${BM_JPX_EDGE:-1}"
+# Memory only (same bytes read, same output): BM_STREAM_VIEWS=0 leaves it out.
+src_patch stream-views.patch "${BM_STREAM_VIEWS:-1}"
 # Emscripten's SSE headers need wasm SIMD.
 if [[ " $BM_CFLAGS " == *" -msimd128 "* ]]; then
   src_patch openjpeg-wasm-sse.patch "${BM_PATCH_SRC:-1}"

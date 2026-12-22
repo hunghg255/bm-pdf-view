@@ -49,7 +49,7 @@ The knobs (environment variables) are listed at the top of each script.
 
 - `build-lib.sh`
   - `BM_CFLAGS`: compile flags. Default `-O3 -msimd128 -mbulk-memory -mnontrapping-fptoint`.
-  - `BM_PATCH_DEPS`, `BM_PATCH_SRC`, `BM_JPEG_REDUCED`, `BM_JPX_EDGE`: each defaults to 1.
+  - `BM_PATCH_DEPS`, `BM_PATCH_SRC`, `BM_JPEG_REDUCED`, `BM_JPX_EDGE`, `BM_STREAM_VIEWS`: each defaults to 1.
   - `BM_SKIP_SYNC=1`
   - `BM_GN_EXTRA`
 - `link-runtime.sh`
@@ -60,7 +60,7 @@ Reproducing the shipped 3.6.0 runtime (checked here, all four files byte-identic
 to `@embedpdf/engine-runtime-wasm32@3.6.0`):
 
 ```sh
-BM_CFLAGS="" BM_PATCH_DEPS=0 BM_PATCH_SRC=0 BM_JPEG_REDUCED=0 BM_JPX_EDGE=0 bm/build-lib.sh release
+BM_CFLAGS="" BM_PATCH_DEPS=0 BM_PATCH_SRC=0 BM_JPEG_REDUCED=0 BM_JPX_EDGE=0 BM_STREAM_VIEWS=0 bm/build-lib.sh release
 BM_LINK_FLAGS=baseline bm/link-runtime.sh out/bm/release/obj out/bm/stage-release
 ```
 
@@ -119,6 +119,7 @@ path; "pixels" compares against the previous step on 16 fixtures at
 | neon | `libjpeg-turbo-wasm-simd.patch`: libjpeg-turbo's NEON intrinsics (IDCT, colour convert, upsample) built for wasm through Emscripten's NEON-on-SIMD128 header | about 15% at full zoom (scale 4); small at <=2x, where Huffman decode dominates | identical |
 | opt | `build-wasm-no-pthread.patch` (`bm_wasm_pthread=false`), `-mbulk-memory -mnontrapping-fptoint`, `ASSERTIONS=0` | a few % overall; needed for the NEON step (see TLS below) | identical |
 | sse | `openjpeg-wasm-sse.patch`: openjpeg built with `-msse4.1` (its SSE DWT/MCT paths through Emscripten's SSE-on-SIMD128 headers) | JPX 8-11% faster | identical |
+| views | `stream-views.patch`: a large stream of an open document is read from the file each time it is used, not copied into the heap when parsed (see below) | speed flat; the heap no longer grows by the document's size: 1000 scans, 743 -> 456 MB | identical |
 
 ### The JPEG change (not pixel-identical)
 
@@ -236,6 +237,34 @@ That is worth an audit; with the patch they behave.
 - Still on the table, not done: the libjpeg Huffman decoder (`decode_mcu`) is
   now the top JPEG hotspot. It is scalar in libjpeg-turbo on every platform,
   except its x86 asm.
+
+## Memory: large streams are views of the file
+
+PDFium's parser copies the raw bytes of every stream it parses into the heap,
+and a document keeps every object it parsed until it closes. Nothing evicts
+them: paging once through a scanned document therefore left a second copy of
+the whole file in the heap, one page image at a time, in every worker that
+rendered it.
+
+`stream-views.patch` (`BM_STREAM_VIEWS=0` leaves it out) makes a stream of 32
+KB or more of a base document (what the engine opens every file as) a view of
+its range of the file. A base document keeps its file open for as long as it
+lives, and PDFium already handles streams of this kind everywhere: the decoder
+loads the bytes for the time of the decode, and a save copies them in blocks.
+Smaller streams (page contents, most fonts) are still copied, since reading
+one costs less than the bookkeeping. So is a stream whose declared range runs
+past the end of the file, and one that is encrypted, whose decrypted bytes
+exist nowhere else.
+
+Only when the bytes are read changes, never which bytes. Heap after rendering
+every page 640 px wide in Node (MB; it never shrinks, so this is the peak):
+
+| fixture | file size | before | after |
+|---|---|---|---|
+| scans-1000 | 262 | 743 | 456 |
+| colour-scans-1000 | 345 | 889 | 499 |
+| mixed | 9 | 207 | 193 |
+| report-500 | 13 | 120 | 120 |
 
 ## Fixed: JPX edges at reduced resolution
 
