@@ -132,23 +132,29 @@ export function pageSearchSliceOf(
  * on where the origin is.
  */
 export function createTextLayout(snapshot: PageGeometrySnapshot): TextLayout {
-  const layout = createPdfTextLayout({ ...snapshot, runs: snapshot.runs.map(mirroredRun) });
+  // Made at the first question asked: it holds every box of the page twice
+  // more, and most pages scrolled past are never pointed at or selected.
+  let made: TextLayout<PdfCoordinates> | undefined;
+  const layout = (): TextLayout<PdfCoordinates> =>
+    (made ??= createPdfTextLayout({ ...snapshot, runs: snapshot.runs.map(mirroredRun) }));
   const at = (value: { x: number; y: number } | number) =>
     typeof value === 'number' ? value : mirroredPoint(value);
   return {
-    charCount: layout.charCount,
+    charCount: snapshot.runs.reduce((count, run) => count + run.glyphs.length, 0),
     runs: snapshot.runs,
-    charAt: (point) => layout.charAt(mirroredPoint(point)),
-    wordAt: (value) => layout.wordAt(at(value)),
-    lineAt: (value) => layout.lineAt(at(value)),
+    charAt: (point) => layout().charAt(mirroredPoint(point)),
+    wordAt: (value) => layout().wordAt(at(value)),
+    lineAt: (value) => layout().lineAt(at(value)),
     segments: (range) =>
-      layout.segments(range).map((segment) => ({
-        ...segment,
-        quad: unmirroredQuad(segment.quad),
-        rect: unmirroredBox(segment.rect),
-      })),
+      layout()
+        .segments(range)
+        .map((segment) => ({
+          ...segment,
+          quad: unmirroredQuad(segment.quad),
+          rect: unmirroredBox(segment.rect),
+        })),
     charQuad: (index) => {
-      const quad = layout.charQuad(index);
+      const quad = layout().charQuad(index);
       return quad ? unmirroredQuad(quad) : null;
     },
   };
