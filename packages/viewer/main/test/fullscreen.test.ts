@@ -144,10 +144,18 @@ const framesIn = (scope: Page | Frame) =>
     () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
   );
 
-/** Open the viewer's menu and press Full Screen in it, as a user does. */
+/**
+ * Open the viewer's menu and press Full Screen in it, as a user does, and wait
+ * until it went in or out: the browser takes as long as it needs, on a busy
+ * machine more than a few frames.
+ */
 async function pressFullScreen(scope: Page | Frame): Promise<void> {
+  const before = (await factsOf(scope)).command.active;
   await scope.locator('embedpdf-viewer').getByRole('button', { name: 'Menu', exact: true }).click();
   await scope.locator('embedpdf-viewer [role^="menuitem"]', { hasText: 'Full Screen' }).click();
+  await expect
+    .poll(async () => (await factsOf(scope)).command.active, { timeout: 10_000 })
+    .toBe(!before);
   await framesIn(scope);
 }
 
