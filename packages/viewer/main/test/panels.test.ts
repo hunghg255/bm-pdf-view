@@ -309,8 +309,10 @@ describe.skipIf(!existsSync(join(dist, 'embedpdf.js')))('panels', () => {
     });
     expect(button).toEqual({ icon: true });
     await click(tab, '[data-bar="main"] button', 'Search');
-    const [search] = await panelsOf(tab);
-    expect(search).toMatchObject({ id: 'search', name: 'Search', filled: true });
+    // The panel's own code loads at its first use, so its content comes a moment after it.
+    await expect
+      .poll(async () => (await panelsOf(tab))[0], { timeout: 10_000 })
+      .toMatchObject({ id: 'search', name: 'Search', filled: true });
     expect(await headerOf(tab, 'search')).toBe('Search');
     await tab.close();
   });
