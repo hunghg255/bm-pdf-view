@@ -169,6 +169,9 @@ export function createBitmapReplies(scope: Pick<DedicatedWorkerGlobalScope, 'pos
       const sync = syncBitmap(image);
       if (sync) {
         send(sync);
+        // The bitmap holds the pixels now. A page's raster is megabytes, and a
+        // fast scroll makes them quicker than this thread collects garbage.
+        (raster.data as ArrayBuffer & { transfer?(length: number): ArrayBuffer }).transfer?.(0);
         return true;
       }
       createImageBitmap(image).then(send, () =>
