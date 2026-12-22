@@ -27,8 +27,18 @@ RSS peak and after GC: `stress.mjs --runs 3`. PSS: `memory.mjs --runs 3`.
 After GC, report-500 is within the spread of the 0.5.0 runs, and mixed gains little. After the
 viewer is removed, memory is the same as before (scans) or up to 43 MB lower (report-500).
 
-These runs came before the workers read ahead (up to 2 MB per worker). With it, 3 quick runs of
-colour-scans-1000 gave RSS peak 1647 [1640 1647 1839] against 2351 [2351 2374 2324].
+These runs came before the workers read ahead (up to 2 MB per worker). The RSS runs were repeated
+on the final build (`stress.mjs --runs 3`, medians, the numbers on the docs page):
+
+| document | RSS peak: 0.5.0 | now | RSS after GC: 0.5.0 | now |
+|---|--:|--:|--:|--:|
+| scans-1000.pdf | 2019 | 1571 | 1693 | 1361 |
+| report-500.pdf | 1441 | 1211 | 1032 | 947 |
+| mixed.pdf | 1352 | 1211 | 1028 | 1005 |
+| colour-scans-1000.pdf | 2356 | 1664 | 1884 | 1441 |
+
+In them, blank pages in the fast scroll of colour-scans-1000 were 2.6, 8.1 and 1.4% for 0.5.0 and
+0.6, 25.2 and 2.2% now: this file is at the limit of the machine, and single runs vary widely.
 
 Speed: frame times and blank pages in the scroll and zoom phases are within noise. Rendering
 through the workers (400 pages at 640 px, 4 in flight, then the same pages backwards; median ms

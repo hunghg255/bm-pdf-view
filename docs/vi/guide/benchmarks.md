@@ -96,10 +96,10 @@ pnpm bench:browser -- --impl both --pdf scans-1000.pdf,report-500.pdf,mixed.pdf,
 
 | Tài liệu | 0.5.0: RSS đỉnh / sau GC | nay: RSS đỉnh / sau GC | 0.5.0: PSS khi rảnh | nay: PSS khi rảnh |
 |---|--:|--:|--:|--:|
-| scans-1000.pdf | 1997 / 1686 | 1563 / 1367 | 1093 | 814 |
-| report-500.pdf | 1618 / 1001 | 1273 / 947 | 562 | 508 |
-| mixed.pdf | 1380 / 1038 | 1221 / 1010 | 565 | 535 |
-| colour-scans-1000.pdf | 2318 / 1885 | 1717 / 1432 | 1290 | 930 |
+| scans-1000.pdf | 2019 / 1693 | 1571 / 1361 | 1093 | 814 |
+| report-500.pdf | 1441 / 1032 | 1211 / 947 | 562 | 508 |
+| mixed.pdf | 1352 / 1028 | 1211 / 1005 | 565 | 535 |
+| colour-scans-1000.pdf | 2356 / 1884 | 1664 / 1441 | 1290 | 930 |
 
 Trang vẽ ra, văn bản, kết quả tìm kiếm và tệp lưu giống nhau từng byte. Lợi nhiều nhất ở tệp scan, nơi chính tệp đó từng nằm trong bộ nhớ nhiều lần; với `mixed.pdf` thì ít.
 
