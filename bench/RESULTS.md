@@ -3,6 +3,49 @@
 Measured on 2026-12-12. How to reproduce each table is under it; the docs page
 [Benchmarks](../docs/guide/benchmarks.md) explains the harnesses.
 
+## Memory (measured 2026-12-22 against 0.5.0)
+
+Median of 3 runs [the runs], builds interleaved, a fresh browser each. Same kind of machine
+as below. RSS and PSS add every Chromium process; an empty page is 385 RSS / 166 PSS.
+RSS peak and after GC: `stress.mjs --runs 3`. PSS: `memory.mjs --runs 3`.
+
+| document | metric (MB) | 0.5.0 | now |
+|---|---|--:|--:|
+| scans-1000.pdf | RSS peak | 1997 [2014 1996 1997] | 1563 [1563 1590 1563] |
+| scans-1000.pdf | RSS after GC | 1686 [1686 1679 1757] | 1367 [1369 1367 1359] |
+| scans-1000.pdf | PSS idle 20 s | 1093 [1093 1088 1110] | 814 [811 826 814] |
+| report-500.pdf | RSS peak | 1618 [1595 1618 1670] | 1273 [1273 1346 1189] |
+| report-500.pdf | RSS after GC | 1001 [1001 889 1035] | 947 [947 945 947] |
+| report-500.pdf | PSS idle 20 s | 562 [564 562 562] | 508 [508 508 509] |
+| mixed.pdf | RSS peak | 1380 | 1221 |
+| mixed.pdf | RSS after GC | 1038 | 1010 |
+| mixed.pdf | PSS idle 20 s | 565 [569 554 565] | 535 [533 535 535] |
+| colour-scans-1000.pdf | RSS peak | 2318 | 1717 |
+| colour-scans-1000.pdf | RSS after GC | 1885 | 1432 |
+| colour-scans-1000.pdf | PSS idle 20 s | 1290 [1290 1290 1288] | 930 [933 930 930] |
+
+After GC, report-500 is within the spread of the 0.5.0 runs, and mixed gains little. After the
+viewer is removed, memory is the same as before (scans) or up to 43 MB lower (report-500).
+
+These runs came before the workers read ahead (up to 2 MB per worker). With it, 3 quick runs of
+colour-scans-1000 gave RSS peak 1647 [1640 1647 1839] against 2351 [2351 2374 2324].
+
+Speed: frame times and blank pages in the scroll and zoom phases are within noise. Rendering
+through the workers (400 pages at 640 px, 4 in flight, then the same pages backwards; median ms
+per page, 14 runs per build for colour, 8 for scans, with read-ahead):
+
+| document | step | 0.5.0 | now |
+|---|---|--:|--:|
+| colour-scans-1000.pdf | open and first page (ms) | 939 | 641 |
+| colour-scans-1000.pdf | first renders | 17.5 | 17.5 |
+| colour-scans-1000.pdf | renders again | 15.7 | 16.6 |
+| scans-1000.pdf | open and first page (ms) | 784 | 575 |
+| scans-1000.pdf | first renders | 11.9 | 11.5 |
+| scans-1000.pdf | renders again | 10.6 | 10.3 |
+
+Drawing a colour scan again may cost 3-5% more: its stream is read from the file each time, where
+0.5.0 kept a copy of every stream it had read. The runs overlap (14.7-16.9 and 13.9-17.6).
+
 ## Machine and method
 
 - 4-core x86-64 VM (Intel Xeon @ 2.10 GHz), 16 GB RAM, no swap, Linux. The

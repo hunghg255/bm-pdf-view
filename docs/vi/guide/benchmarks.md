@@ -90,6 +90,19 @@ pnpm bench:fixtures
 pnpm bench:browser -- --impl both --pdf scans-1000.pdf,report-500.pdf,mixed.pdf,colour-scans-1000.pdf --runs 3
 ```
 
+### Bộ nhớ {#bo-nho}
+
+Đo ngày 2026-12-22 so với 0.5.0, trung vị của 3 lượt xen kẽ, tính bằng MB trên mọi tiến trình Chromium (trang trống là 385 RSS, 166 PSS). RSS lấy từ kịch bản ở trên; PSS (trang nhớ dùng chung chỉ tính một lần) lấy từ `bench/browser/memory.mjs` sau 20 giây không thao tác. Bảng phía trên là của vòng đo cũ và không được đo lại.
+
+| Tài liệu | 0.5.0: RSS đỉnh / sau GC | nay: RSS đỉnh / sau GC | 0.5.0: PSS khi rảnh | nay: PSS khi rảnh |
+|---|--:|--:|--:|--:|
+| scans-1000.pdf | 1997 / 1686 | 1563 / 1367 | 1093 | 814 |
+| report-500.pdf | 1618 / 1001 | 1273 / 947 | 562 | 508 |
+| mixed.pdf | 1380 / 1038 | 1221 / 1010 | 565 | 535 |
+| colour-scans-1000.pdf | 2318 / 1885 | 1717 / 1432 | 1290 | 930 |
+
+Trang vẽ ra, văn bản, kết quả tìm kiếm và tệp lưu giống nhau từng byte. Lợi nhiều nhất ở tệp scan, nơi chính tệp đó từng nằm trong bộ nhớ nhiều lần; với `mixed.pdf` thì ít.
+
 ## Engine (Node)
 
 `pnpm bench` chạy các kịch bản engine qua API công khai trên Node. Mỗi engine chạy PDFium trong luồng gọi với gói runtime của riêng nó (bản gốc: WebAssembly 3.6.0 nguyên bản; bm-pdf-view: bản tối ưu build từ `native/pdfium`), nên phép đo gồm cả lớp engine lẫn WebAssembly. Trung vị (nhỏ nhất) của 3 lượt, hai bản chạy xen kẽ.

@@ -90,6 +90,19 @@ pnpm bench:fixtures
 pnpm bench:browser -- --impl both --pdf scans-1000.pdf,report-500.pdf,mixed.pdf,colour-scans-1000.pdf --runs 3
 ```
 
+### Memory {#memory}
+
+Measured on 2026-12-22 against 0.5.0, median of 3 interleaved runs, in MB over every Chromium process (an empty page is 385 RSS, 166 PSS). RSS is from the scenario above; PSS, which counts shared pages once, is from `bench/browser/memory.mjs` after 20 s without input. The table above is from the older round and was not measured again.
+
+| Document | 0.5.0: RSS peak / after GC | now: RSS peak / after GC | 0.5.0: idle PSS | now: idle PSS |
+|---|--:|--:|--:|--:|
+| scans-1000.pdf | 1997 / 1686 | 1563 / 1367 | 1093 | 814 |
+| report-500.pdf | 1618 / 1001 | 1273 / 947 | 562 | 508 |
+| mixed.pdf | 1380 / 1038 | 1221 / 1010 | 565 | 535 |
+| colour-scans-1000.pdf | 2318 / 1885 | 1717 / 1432 | 1290 | 930 |
+
+The drawn pages, text, search results and saved files are byte for byte the same. The gain is largest on scans, where the file itself was in memory several times; on `mixed.pdf` it is small.
+
 ## Engine (Node)
 
 `pnpm bench` runs engine scenarios through the public engine API in Node. Each engine runs PDFium in the calling thread with its own runtime package (upstream: the stock 3.6.0 WebAssembly; bm-pdf-view: the optimized build from `native/pdfium`), so this measures the engine layer and the WebAssembly together. Median (min) of 3 runs, implementations alternating.
