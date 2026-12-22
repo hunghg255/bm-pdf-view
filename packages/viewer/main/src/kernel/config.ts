@@ -225,11 +225,12 @@ export function documentFromSrc(
     name,
     source: async () => {
       // Given bytes go as a view: the engine copies a view, where it would move a buffer to
-      // its worker and leave the app's own copy empty for the next open.
-      const bytes =
-        src instanceof Blob ? new Uint8Array(await src.arrayBuffer()) : new Uint8Array(src);
+      // its worker and leave the app's own copy empty for the next open. A blob's bytes were
+      // read for this open alone, so they go as the buffer they are.
+      const bytes = src instanceof Blob ? await src.arrayBuffer() : new Uint8Array(src);
       // Said here, where it's known: the engine says only that it couldn't open the file.
-      if (!isPdf(bytes)) throw new PluginError('invalid-input', 'documents', `${name} isn't a PDF`);
+      const view = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+      if (!isPdf(view)) throw new PluginError('invalid-input', 'documents', `${name} isn't a PDF`);
       return { kind: 'bytes', id, bytes };
     },
   };

@@ -52,7 +52,8 @@ function openFiles(documents: DocumentsCapability, files: readonly File[]): void
       name: file.name.replace(/\.pdf$/i, '') || file.name,
       source: async (): Promise<OpenInput> => ({
         kind: 'bytes',
-        bytes: new Uint8Array(await file.arrayBuffer()),
+        // Read for this open alone: the engine may take the buffer instead of copying it.
+        bytes: await file.arrayBuffer(),
       }),
     })),
   );

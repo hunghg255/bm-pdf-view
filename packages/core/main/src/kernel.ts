@@ -251,13 +251,21 @@ async function fetchUrlSource(
       `couldn't download ${source.url} (HTTP ${response.status})`,
     );
   }
-  const bytes = new Uint8Array(await response.arrayBuffer());
+  const buffer = await response.arrayBuffer();
   // Said here, where it's known: the engine says only that it couldn't open the file. A sign-in
   // page a server answers with instead is the usual one.
-  if (!isPdf(bytes)) {
+  if (!isPdf(new Uint8Array(buffer))) {
     throw new PluginError('invalid-input', 'documents', `${source.url} isn't a PDF`);
   }
-  return { kind: 'bytes', ...(source.id !== undefined ? { id: source.id } : {}), bytes };
+  // The browser's own response makes a new buffer per call, so the engine may take it (a buffer
+  // is moved to its worker, a view is copied: one more copy of the whole file). A host's own
+  // response object may hand out a buffer it keeps, so that one goes as a view.
+  const own = typeof Response !== 'undefined' && response instanceof Response;
+  return {
+    kind: 'bytes',
+    ...(source.id !== undefined ? { id: source.id } : {}),
+    bytes: own ? buffer : new Uint8Array(buffer),
+  };
 }
 
 const isUrlSource = (source: OpenInput | UrlSource): source is UrlSource => source.kind === 'url';
