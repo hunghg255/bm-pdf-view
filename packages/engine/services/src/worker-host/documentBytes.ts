@@ -13,6 +13,12 @@ export const IN_PLACE_MIN_BYTES = 4 * 1024 * 1024;
 /** Blobs read last whose bytes stay (8 MB, of the 512 KB each that the pool makes). */
 const CHUNKS_KEPT = 16;
 
+/** Blobs read ahead of the last one, in the direction of the reads. */
+const READ_AHEAD = 4;
+
+/** Reads this many blobs apart, or fewer, are taken as paging through the document. */
+const PAGING_STEP = 4;
+
 /** How long nothing reads a document before its bytes move to the blobs. */
 const QUIET_MS = 1000;
 
@@ -44,6 +50,8 @@ export class DocumentBytes {
   private blobs: readonly Blob[] = [];
   private reader: SyncBlobReader | null = null;
   private readonly chunks = new Map<number, Uint8Array>();
+  private readonly ahead = new Set<number>();
+  private lastUsed = -1;
   private lastRead = 0;
   private released = false;
 
@@ -144,6 +152,7 @@ export class DocumentBytes {
     let bytes = this.chunks.get(index);
     if (bytes) {
       this.chunks.delete(index);
+      this.chunks.set(index, bytes); // most recent last
     } else {
       const blob = this.blobs[index];
       if (!blob || !this.reader) {
@@ -153,14 +162,50 @@ export class DocumentBytes {
       if (bytes.byteLength !== blob.size) {
         throw new EngineError(EngineErrorCode.Unknown, 'part of the document is missing');
       }
-      if (this.chunks.size >= CHUNKS_KEPT) {
-        const [oldest, dropped] = this.chunks.entries().next().value as [number, Uint8Array];
-        this.chunks.delete(oldest);
-        freeBuffer(dropped.buffer);
-      }
+      this.keep(index, bytes);
     }
-    this.chunks.set(index, bytes); // most recent last
+    if (index !== this.lastUsed) {
+      const step = index - this.lastUsed;
+      this.lastUsed = index;
+      if (Math.abs(step) <= PAGING_STEP) this.readAhead(index, Math.sign(step));
+    }
     return bytes;
+  }
+
+  private keep(index: number, bytes: Uint8Array): void {
+    if (this.chunks.size >= CHUNKS_KEPT) {
+      const [oldest, dropped] = this.chunks.entries().next().value as [number, Uint8Array];
+      this.chunks.delete(oldest);
+      freeBuffer(dropped.buffer);
+    }
+    this.chunks.set(index, bytes);
+  }
+
+  /**
+   * Fetch the next blobs while the current job draws: a blocking read is
+   * mostly a wait for the browser process, a millisecond on every scanned
+   * page. A blob that isn't here in time is read as any other. At most
+   * {@link READ_AHEAD} are on their way: they land between jobs, so one job
+   * that reads the whole document would otherwise ask for all of it twice.
+   */
+  private readAhead(from: number, direction: number): void {
+    for (let n = 1; n <= READ_AHEAD && this.ahead.size < READ_AHEAD; n++) {
+      const index = from + n * direction;
+      const blob = this.blobs[index];
+      if (!blob || this.chunks.has(index) || this.ahead.has(index)) continue;
+      this.ahead.add(index);
+      blob.arrayBuffer().then(
+        (buffer) => {
+          this.ahead.delete(index);
+          if (this.released || this.chunks.has(index) || buffer.byteLength !== blob.size) {
+            freeBuffer(buffer);
+          } else {
+            this.keep(index, new Uint8Array(buffer));
+          }
+        },
+        () => this.ahead.delete(index), // the read that needs it finds out
+      );
+    }
   }
 }
 
