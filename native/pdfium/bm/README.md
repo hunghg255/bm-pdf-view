@@ -556,8 +556,10 @@ Tried and not used:
 
 - **`-Os`/`-Oz` at link:** nothing to gain once compressed, and it trades speed.
 - **[wasmshake](https://www.npmjs.com/package/wasmshake) 0.10.0, static passes** (zero
-  trimming, identical code folding, its optimizer) on the shipped wasm: 7.94 -> 7.93 MB,
-  not smaller compressed. The linker has already dropped what nothing reaches.
+  trimming, identical code folding, its optimizer, function reordering): on the shipped
+  wasm 7.94 -> 7.93 MB, brotli 2.463 -> 2.452 MB at best. On the wasm with all 1073 exports,
+  given the 630 to keep, 8.44 -> 8.21 MB, brotli 2.52 MB: linking again from the objects
+  drops more (7.94, 2.46).
 - **wasmshake's profile mode** (also `wasm-split`): removes every function that a trial
   run did not call. A PDF that needs one of them would then trap, so it is not an option
   for documents nobody has seen.
