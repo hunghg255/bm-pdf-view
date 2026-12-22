@@ -5,10 +5,10 @@
  *
  * PDFium renders one page at a time per instance, and a scanned page is tens
  * of milliseconds of JPEG decode, so a fast scroll through a large scan is
- * bound by one core. Readers open the same bytes, shared and not copied: a
- * `SharedArrayBuffer` when the page is cross-origin isolated, else a `Blob`
- * that each reader range-reads on demand (`FileReaderSync`); and only page
- * renders go to them.
+ * bound by one core. Every worker reads the same bytes, shared and not
+ * copied: a `SharedArrayBuffer` when the page is cross-origin isolated, else
+ * `Blob`s that each worker reads on demand (`FileReaderSync`). Only page
+ * renders go to the readers.
  *
  * Correctness rules:
  * - Only `pages.render` of a document opened from bytes (`open.fatMem`) ever
@@ -23,6 +23,8 @@
  * - A reader becomes usable for a document only once its open answered; a
  *   reader that fails to boot or to open is never used, and the primary
  *   serves the job instead.
+ * - A reader that can no longer read a document's bytes says so, and never
+ *   answers from what it has: the primary draws that render and the next.
  * - Aborts go to the worker that holds the job; `close` and `shutdown` reach
  *   every worker.
  *
@@ -34,7 +36,9 @@
  * so that it can be reopened.
  */
 import {
+  EngineErrorCode,
   wirePack,
+  type SharedDocumentBytes,
   type WirePack,
   type WorkerRequest,
   type WorkerResponse,
@@ -52,10 +56,10 @@ export interface PoolTransportOptions {
   depth: number;
   /**
    * The bytes a reader opens: a `SharedArrayBuffer` copy where the page is
-   * cross-origin isolated, else a `Blob`. Overridable for tests (an
+   * cross-origin isolated, else `Blob`s. Overridable for tests (an
    * `ArrayBuffer` copy in Node, where there is no `FileReaderSync`).
    */
-  shareBytes?: (bytes: ArrayBuffer) => Blob | ArrayBuffer | SharedArrayBuffer;
+  shareBytes?: (bytes: ArrayBuffer) => SharedDocumentBytes;
   /**
    * Documents smaller than this are not shared with the readers, and no
    * reader starts for them: a small document renders fast on one worker, and
@@ -73,6 +77,8 @@ export interface PoolTransportOptions {
 
 const DEFAULT_IDLE_MS = 15_000;
 const DEFAULT_MIN_BYTES = 4 * 1024 * 1024;
+/** The size of the blobs a document is shared in: about 0.7 ms to read one. */
+const SHARED_BLOB_BYTES = 512 * 1024;
 
 /** A shared document, as the pool tracks it. */
 interface PooledDoc {
@@ -80,7 +86,7 @@ interface PooledDoc {
   readonly password: string | null;
   readonly signedDocumentPolicy: unknown;
   /** The bytes the readers open, kept while the document is open so a restarted reader can reopen it. */
-  source: Blob | ArrayBuffer | SharedArrayBuffer | null;
+  source: SharedDocumentBytes | null;
   /** The readers that have it open. */
   readonly ready: Set<Reader>;
   /** A write was sent for it: everything goes to the primary now. */
@@ -113,6 +119,8 @@ export class PoolTransport implements Transport {
   private readonly owners = new Map<number, Owner>();
   /** The pool's own jobs (reader opens, replays, closes): their answers go nowhere else. */
   private readonly internal = new Map<number, (msg: WorkerResponse) => void>();
+  /** The renders readers are drawing, to send to the primary if one can't. */
+  private readonly lent = new Map<number, { pack: WirePack<WorkerRequest>; doc: PooledDoc }>();
   /** Every runtime-wide write so far, cloned, to replay to readers in order. */
   private readonly runtimeWrites: Record<string, unknown>[] = [];
   /** Open requests seen, by job id, until the primary answers them. */
@@ -197,8 +205,7 @@ export class PoolTransport implements Transport {
     }
 
     if (request.kind === 'open.fatMem') {
-      this.noteOpen(request);
-      this.toPrimary(pack);
+      this.toPrimary(this.noteOpen(request, pack));
       return;
     }
 
@@ -221,6 +228,7 @@ export class PoolTransport implements Transport {
       const reader = this.pickReader(doc);
       if (reader) {
         this.owners.set(request.jobId, reader);
+        this.lent.set(request.jobId, { pack, doc });
         this.busy(reader);
         reader.transport!.send(pack);
         return;
@@ -277,16 +285,24 @@ export class PoolTransport implements Transport {
     this.primary.send(pack);
   }
 
-  /** Remember an open of bytes, to share with the readers once the primary has it open. */
-  private noteOpen(request: Extract<WorkerRequest, { kind: 'open.fatMem' }>): void {
-    if (this.options.readers <= 0) return;
+  /**
+   * Remember an open of bytes, to share with the readers once the primary has
+   * it open. Returns what the primary is sent: it reads the shared bytes too,
+   * so a document is in memory once, not once per worker.
+   */
+  private noteOpen(
+    request: Extract<WorkerRequest, { kind: 'open.fatMem' }>,
+    pack: WirePack<WorkerRequest>,
+  ): WirePack<WorkerRequest> {
+    if (this.options.readers <= 0) return pack;
     const bytes = request.bytes;
-    if (bytes.byteLength < (this.options.minBytes ?? DEFAULT_MIN_BYTES)) return;
-    let source: PooledDoc['source'];
+    if (bytes.byteLength < (this.options.minBytes ?? DEFAULT_MIN_BYTES)) return pack;
+    let source: SharedDocumentBytes;
     try {
-      source = (this.options.shareBytes ?? shareBytes)(bytes);
+      source =
+        bytes instanceof ArrayBuffer ? (this.options.shareBytes ?? shareBytes)(bytes) : bytes;
     } catch {
-      return; // out of memory for a second copy: the primary alone serves it
+      return pack; // out of memory for a second copy: the primary alone serves it
     }
     const doc: PooledDoc = {
       password: request.password ?? null,
@@ -298,6 +314,14 @@ export class PoolTransport implements Transport {
     };
     this.opening.set(request.jobId, { docId: request.docId, doc });
     this.spawnReaders();
+    if (source === bytes || source instanceof ArrayBuffer) return pack;
+    if (!(source instanceof Blob) && 'byteLength' in source) {
+      return wirePack({ ...request, bytes: source });
+    }
+    // The browser may have no room for the blobs: the primary keeps the buffer
+    // until it knows they can be read.
+    const shared = source instanceof Blob ? [source] : source;
+    return wirePack({ ...request, shared }, pack.transfer);
   }
 
   private spawnReaders(): void {
@@ -437,6 +461,15 @@ export class PoolTransport implements Transport {
         this.idleCheck(from);
       }
     }
+    const lent = this.lent.get(msg.jobId);
+    if (lent) {
+      this.lent.delete(msg.jobId);
+      if (from !== 'primary' && msg.kind === 'reject' && msg.error.code === EngineErrorCode.DocNotOpen) {
+        lent.doc.ready.delete(from);
+        this.toPrimary(lent.pack);
+        return;
+      }
+    }
     const internal = this.internal.get(msg.jobId);
     if (internal) {
       this.internal.delete(msg.jobId);
@@ -477,8 +510,8 @@ function opensUnlocked(result: object): boolean {
   return 'lastObjectNumber' in result;
 }
 
-/** The bytes the readers share: one copy, never one per reader. */
-function shareBytes(bytes: ArrayBuffer): Blob | SharedArrayBuffer {
+/** The bytes the workers share: one copy, never one per worker. */
+function shareBytes(bytes: ArrayBuffer): readonly Blob[] | SharedArrayBuffer {
   if (
     typeof SharedArrayBuffer !== 'undefined' &&
     (globalThis as { crossOriginIsolated?: boolean }).crossOriginIsolated === true
@@ -487,7 +520,14 @@ function shareBytes(bytes: ArrayBuffer): Blob | SharedArrayBuffer {
     new Uint8Array(shared).set(new Uint8Array(bytes));
     return shared;
   }
-  return new Blob([bytes]);
+  // Many small blobs, not one: a part of a blob cannot be read without the
+  // browser copying it, and it refuses once those copies fill its room for blobs.
+  const blobs: Blob[] = [];
+  for (let start = 0; start < bytes.byteLength; start += SHARED_BLOB_BYTES) {
+    const length = Math.min(SHARED_BLOB_BYTES, bytes.byteLength - start);
+    blobs.push(new Blob([new Uint8Array(bytes, start, length)]));
+  }
+  return blobs;
 }
 
 /**

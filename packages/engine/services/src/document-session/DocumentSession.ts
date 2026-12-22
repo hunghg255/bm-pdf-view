@@ -108,6 +108,8 @@ export class DocumentSession {
   private transaction: OpenTransaction | null = null;
   /** Why the session can't be used anymore, after a transaction neither committed nor aborted. */
   private unusableReason: string | null = null;
+  /** What this session's document is read from, when it is not in PDFium's heap. */
+  fileReads: { readonly failure: unknown } | null = null;
   private pages: PagePtrPool | null = null;
   /**
    * The runtime's parsed pages, kept between jobs. Set before the document
@@ -637,10 +639,14 @@ export class DocumentSession {
   }
 
   /**
-   * Throws once a transaction neither committed nor aborted, so nothing reads
-   * or writes a document in an unknown state.
+   * Throws once a transaction neither committed nor aborted, or the
+   * document's file could not be read, so nothing reads or writes a document
+   * in an unknown state.
    */
   assertUsable(): void {
+    if (this.fileReads?.failure && !this.unusableReason) {
+      this.unusableReason = `the document's file could not be read (${String(this.fileReads.failure)})`;
+    }
     if (this.unusableReason) {
       throw new EngineError(
         EngineErrorCode.DocNotOpen,

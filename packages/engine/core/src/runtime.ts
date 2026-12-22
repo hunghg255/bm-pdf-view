@@ -84,6 +84,7 @@ export type { PageMeasureService } from './engine/PageMeasureService';
 export type {
   MeasureViewportsWorkerRequest,
   MeasureSetScaleWorkerRequest,
+  SharedDocumentBytes,
 } from './wire/worker-protocol';
 export type { DocumentAnnotationsService } from './engine/DocumentAnnotationsService';
 export type { DocumentActionsService } from './engine/DocumentActionsService';

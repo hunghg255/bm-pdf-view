@@ -125,6 +125,8 @@ export class BaseDocumentRegistry {
     size: number;
     read: (offset: number, length: number) => Uint8Array;
     password?: string | null;
+    /** The base closed, and will not read again. Not called when it never opened. */
+    closed?: () => void;
   }): AcquiredBaseDocument {
     const existing = this.retain(opts.key);
     if (existing) return existing;
@@ -144,7 +146,10 @@ export class BaseDocumentRegistry {
         kind: 'memory',
         basePtr,
         refs: 1,
-        close: () => stack.close(),
+        close: () => {
+          stack.close();
+          opts.closed?.();
+        },
       });
     } catch (error) {
       stack.close();

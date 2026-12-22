@@ -102,10 +102,14 @@ function boot(scope: DedicatedWorkerGlobalScope, init: EngineWorkerInit): void {
     // straight to `postMessage`'s second argument so any declared buffers
     // move zero-copy back to the main thread.
     const bitmaps = createBitmapReplies(scope);
-    const host = new WorkerHost(runtime, (pack: WirePack<WorkerResponse>) => {
-      if (bitmaps.reply(pack)) return;
-      scope.postMessage(pack.payload, pack.transfer as Transferable[]);
-    });
+    const host = new WorkerHost(
+      runtime,
+      (pack: WirePack<WorkerResponse>) => {
+        if (bitmaps.reply(pack)) return;
+        scope.postMessage(pack.payload, pack.transfer as Transferable[]);
+      },
+      { ownsRequestBytes: true },
+    );
 
     scope.onmessage = (event: MessageEvent<WorkerRequest>) => {
       bitmaps.note(event.data);

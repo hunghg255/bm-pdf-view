@@ -156,12 +156,30 @@ export interface WriteJobFields {
   objectNumberFloor?: number;
 }
 
+/**
+ * A document's bytes, shared by workers and never copied whole into one: a
+ * buffer read in place, or `Blob`s in order, all of one size but the last,
+ * each read whole on demand (`FileReaderSync`, so only in a worker).
+ */
+export type SharedDocumentBytes = Blob | readonly Blob[] | ArrayBuffer | SharedArrayBuffer;
+
 export interface OpenFatMemoryWorkerRequest {
   kind: 'open.fatMem';
   effect: 'open';
   jobId: WorkerJobId;
   docId: string;
-  bytes: ArrayBuffer;
+  /**
+   * The document. A `SharedArrayBuffer` is read in place, never
+   * copied whole; so is a large `ArrayBuffer` in a host that owns it
+   * (`WorkerHostOptions.ownsRequestBytes`).
+   */
+  bytes: ArrayBuffer | SharedArrayBuffer;
+  /**
+   * The same bytes as `Blob`s that other workers read too (see
+   * {@link SharedDocumentBytes}). A host that reads `bytes` in place moves to
+   * them once they prove readable, and frees `bytes`.
+   */
+  shared?: readonly Blob[];
   password: string | null;
   /** Default `protect`. */
   signedDocumentPolicy?: SignedDocumentPolicy;
@@ -248,17 +266,16 @@ export interface OpenLayerFileBaseWorkerRequest {
 
 /**
  * Open a read-only copy of a document whose bytes another worker holds, for
- * a render worker of a pool. The bytes are shared, never copied whole: a
- * `SharedArrayBuffer` or an `ArrayBuffer` is read in place, a `Blob` is
- * range-read on demand (`FileReaderSync`, so only in a worker). The session
- * renders like any other; the pool never sends it a write.
+ * a render worker of a pool. The bytes are shared, never copied whole (see
+ * {@link SharedDocumentBytes}). The session renders like any other; the pool
+ * never sends it a write. Its answer leaves `protection` out (`null`).
  */
 export interface OpenSharedBaseWorkerRequest {
   kind: 'open.sharedBase';
   effect: 'open';
   jobId: WorkerJobId;
   docId: string;
-  source: Blob | ArrayBuffer | SharedArrayBuffer;
+  source: SharedDocumentBytes;
   password: string | null;
   signedDocumentPolicy?: SignedDocumentPolicy;
   /** As on `open.fatMem`; a render-only copy never needs any. */

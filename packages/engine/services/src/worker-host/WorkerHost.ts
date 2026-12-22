@@ -211,6 +211,7 @@ import { ensureInitialized, destroyLibrary } from '../runtime/lifecycle/bootstra
 import type { Slices } from '../shared/slices';
 import { generateUuid } from '../shared/uuid';
 import { createEventLoopYield } from '../shared/yield';
+import { DocumentBytes, IN_PLACE_MIN_BYTES } from './documentBytes';
 
 /** The image a {@link WorkerImageEncoder} produced. `bytes` must own its
  *  buffer (a fresh allocation, not a pooled `Buffer` slab view) — it is
@@ -268,6 +269,13 @@ export interface WorkerHostOptions {
    * change.
    */
   reportEveryFontChange?: boolean;
+  /**
+   * The buffers a request carries were moved to this thread, so nobody else
+   * can change them: a large document is then read where it is instead of
+   * copied into PDFium's heap. The browser worker sets it; a host in its
+   * caller's own thread doesn't, as the caller still has the buffer.
+   */
+  ownsRequestBytes?: boolean;
 }
 
 /** See {@link WorkerHostOptions.sliceMs}. */
@@ -799,6 +807,8 @@ export class WorkerHost {
             `unknown request kind: ${(msg as WorkerRequest).kind}`,
           );
       }
+      // Before the commit: a write that worked from a failed read is undone.
+      transacted?.assertUsable();
       if (transacted?.inTransaction()) transacted.commitTransaction();
       this.resolve(msg, resultPack);
     } catch (err) {
@@ -865,6 +875,12 @@ export class WorkerHost {
    * buffers to move; the host relays that decision on the `resolve` envelope.
    */
   private resolve(msg: FileSpaceJob, pack: WirePack<WorkerResultPayload<PdfCoordinates>>): void {
+    // The file could not be read while the job ran: what it answers is
+    // missing something, so it is refused instead.
+    if ('docId' in msg && msg.effect !== 'close') {
+      const layerName = 'layerName' in msg ? msg.layerName : undefined;
+      this.sessions.get(sessionKey(msg.docId, layerName))?.assertUsable();
+    }
     const result = resultInPageSpace(pack.payload, this.visibleBoxesFor(msg));
     this.post(wirePack({ kind: 'resolve', jobId: msg.jobId, result }, pack.transfer));
   }
@@ -898,20 +914,9 @@ export class WorkerHost {
     // locked file parks and unlocks the same way whatever it came from.
     let load: (password: string | null) => void;
     if (req.kind === 'open.fatMem') {
-      const bytes = new Uint8Array(req.bytes);
-      load = (password) => this.openBytesAsLayer(session, bytes, password);
+      load = this.loadBytes(session, req.bytes, req.shared);
     } else if (req.kind === 'open.sharedBase') {
-      const reader = sharedBytesReader(req.source);
-      load = (password) => {
-        const base = this.baseDocuments.acquireReaderBase({
-          key: `shared-open:${generateUuid()}`,
-          size: reader.size,
-          read: reader.read,
-          password,
-        });
-        session.openFromHandle(openLayerDocument(this.runtime, base, { kind: 'fresh' }, password));
-        session.persistLayerArtifact = false;
-      };
+      load = this.loadInPlace(session, new DocumentBytes(req.source));
     } else if (req.kind === 'open.layerMemBase') {
       const baseBytes = new Uint8Array(req.baseBytes);
       load = (password) => {
@@ -967,12 +972,65 @@ export class WorkerHost {
         session,
         req.password ?? '',
       ),
-      protection: this.probeProtection(session),
+      // A copy that only renders is never written to: nobody asks what its
+      // signatures forbid, and finding out reads the whole file.
+      protection: req.kind === 'open.sharedBase' ? null : this.probeProtection(session),
       ...(req.reserveObjectNumbers
         ? { objectNumbers: session.reserveObjectNumbers(req.reserveObjectNumbers) }
         : {}),
       lastObjectNumber: session.lastObjectNumber(),
     });
+  }
+
+  /** How an open of bytes loads them: a large document in place where this host may, else copied. */
+  private loadBytes(
+    session: DocumentSession,
+    source: ArrayBuffer | SharedArrayBuffer,
+    shared: readonly Blob[] | undefined,
+  ): (password: string | null) => void {
+    const owned = source instanceof ArrayBuffer;
+    const inPlace =
+      !owned ||
+      (this.options.ownsRequestBytes === true &&
+        this.runtime.kind === 'wasm' &&
+        source.byteLength >= IN_PLACE_MIN_BYTES);
+    if (!inPlace) {
+      const bytes = new Uint8Array(source);
+      return (password) => this.openBytesAsLayer(session, bytes, password);
+    }
+    const bytes = new DocumentBytes(source, owned);
+    // The browser holds these bytes for the other workers too: once it is sure
+    // to have them, this worker's own copy goes.
+    if (shared) void bytes.moveTo(shared);
+    return this.loadInPlace(session, bytes);
+  }
+
+  /**
+   * Open a document PDFium reads through `bytes`, never copied whole into the
+   * heap: the same base with a fresh layer as {@link openBytesAsLayer}.
+   */
+  private loadInPlace(
+    session: DocumentSession,
+    bytes: DocumentBytes,
+  ): (password: string | null) => void {
+    session.fileReads = bytes;
+    return (password) => {
+      const base = this.baseDocuments.acquireReaderBase({
+        key: `shared-open:${generateUuid()}`,
+        size: bytes.size,
+        read: bytes.read,
+        password,
+        closed: () => bytes.release(),
+      });
+      session.openFromHandle(openLayerDocument(this.runtime, base, { kind: 'fresh' }, password));
+      session.persistLayerArtifact = false;
+      try {
+        session.assertUsable();
+      } catch (error) {
+        session.close();
+        throw error;
+      }
+    };
   }
 
   /**
@@ -3072,67 +3130,6 @@ function isPasswordOpenError(error: unknown): boolean {
  * `securityStateFromProbe` + `passwordPromptFromState` on the client
  * turn this into `passwordPrompt: { state: 'required' }`.
  */
-/**
- * Range reads of a document whose bytes another worker holds
- * (`open.sharedBase`). A buffer is read in place. A `Blob` is read with
- * `FileReaderSync` (a worker API) in 256 KiB chunks, the last 32 kept: PDFium
- * reads small, mostly nearby ranges (an object, then its stream).
- */
-function sharedBytesReader(source: Blob | ArrayBuffer | SharedArrayBuffer): {
-  size: number;
-  read: (offset: number, length: number) => Uint8Array;
-} {
-  if (typeof Blob === 'undefined' || !(source instanceof Blob)) {
-    const bytes = new Uint8Array(source as ArrayBuffer);
-    return { size: bytes.byteLength, read: (offset, length) => bytes.subarray(offset, offset + length) };
-  }
-  const Reader = (globalThis as { FileReaderSync?: new () => { readAsArrayBuffer(blob: Blob): ArrayBuffer } })
-    .FileReaderSync;
-  if (!Reader) {
-    throw new EngineError(EngineErrorCode.NotImplemented, 'a shared Blob can only be opened in a worker');
-  }
-  const reader = new Reader();
-  const blob = source;
-  const CHUNK = 256 * 1024;
-  const KEEP = 32;
-  const chunks = new Map<number, Uint8Array>();
-  const chunk = (index: number): Uint8Array => {
-    let bytes = chunks.get(index);
-    if (bytes) {
-      chunks.delete(index);
-    } else {
-      const start = index * CHUNK;
-      bytes = new Uint8Array(reader.readAsArrayBuffer(blob.slice(start, Math.min(blob.size, start + CHUNK))));
-      if (chunks.size >= KEEP) chunks.delete(chunks.keys().next().value as number);
-    }
-    chunks.set(index, bytes); // most recent last
-    return bytes;
-  };
-  return {
-    size: blob.size,
-    read(offset, length) {
-      const first = Math.floor(offset / CHUNK);
-      const last = Math.floor((offset + length - 1) / CHUNK);
-      if (length > 0 && first === last) {
-        const start = offset - first * CHUNK;
-        return chunk(first).subarray(start, start + length);
-      }
-      if (length > 4 * CHUNK) {
-        // A large stream (a page's scanned image): read it in one go, past the cache.
-        return new Uint8Array(reader.readAsArrayBuffer(blob.slice(offset, offset + length)));
-      }
-      const out = new Uint8Array(length);
-      for (let index = first; index <= last && length > 0; index++) {
-        const bytes = chunk(index);
-        const from = Math.max(offset, index * CHUNK);
-        const to = Math.min(offset + length, index * CHUNK + bytes.byteLength);
-        out.set(bytes.subarray(from - index * CHUNK, to - index * CHUNK), from - offset);
-      }
-      return out;
-    },
-  };
-}
-
 function passwordRequiredProbe() {
   return {
     encryptionState: 'encrypted' as const,
