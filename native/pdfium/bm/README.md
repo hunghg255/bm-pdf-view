@@ -45,9 +45,11 @@ The four files in the output dir drop into
 `createPdfRuntimeWasm` factory.
 
 The runtime exports only the functions the packages, their tests and tools call:
-`exported-functions.txt`, 630 of the 1073 of 3.6.0 (`exported-functions.upstream.txt`,
-in the same order). An export keeps all the code behind it, so the other 443 cost
-0.5 MB. To call another function, add it to `exported-functions.txt` and link again;
+`exported-functions.txt`, 649 of the 1073 of 3.6.0 (`exported-functions.upstream.txt`,
+in the same order). An export keeps all the code behind it, so the other 424 cost
+0.5 MB. Apps may call PDFium directly too (`bm-pdf-view/engine-runtime`): what they need
+is kept by a test that calls it, as `packages/engine/runtime/test/page-objects.test.mjs`
+does for printing (19 functions that 0.6.0 lacked; 2.7 KB). To call another function, add it to `exported-functions.txt` and link again;
 `pnpm check:pdfium-exports` fails when the code names one the wasm lacks.
 See [Fewer exports](#fewer-exports).
 
@@ -545,7 +547,8 @@ Measured on 2026-12-22, same objects, only the link differs:
 | link | wasm | gzip -9 | brotli 11 | glue (node) |
 |---|--:|--:|--:|--:|
 | all 1073 exports (0.5.0's list) | 8.44 MB | 3.43 MB | 2.59 MB | 264 KB |
-| the 630 used (shipped) | 7.94 MB | 3.25 MB | 2.46 MB | 189 KB |
+| the 630 used (0.6.0) | 7.94 MB | 3.25 MB | 2.46 MB | 189 KB |
+| 649, with those an app prints with (shipped) | 7.94 MB | 3.25 MB | 2.46 MB | 191 KB |
 | the 630, linked with `-Oz` | 7.81 MB | 3.22 MB | 2.45 MB | 188 KB |
 
 The runtime starts in 38 ms instead of 47 (Node, median of 6 rounds, both orders); render,
