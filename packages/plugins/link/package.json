@@ -1,6 +1,6 @@
 {
   "name": "@bm-pdf-view/plugin-link",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "description": "Links for EmbedPDF: makes a PDF's links to pages and websites clickable.",
   "type": "module",

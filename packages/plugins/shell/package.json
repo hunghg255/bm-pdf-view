@@ -1,6 +1,6 @@
 {
   "name": "@bm-pdf-view/plugin-shell",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "description": "Panels and menus for EmbedPDF: keeps track of which panels, dialogs and menus are open.",
   "type": "module",

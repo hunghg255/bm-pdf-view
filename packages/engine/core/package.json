@@ -1,6 +1,6 @@
 {
   "name": "@bm-pdf-view/engine-core",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "description": "The contract every EmbedPDF engine follows: its types, its errors and the shape of every call.",
   "type": "module",
