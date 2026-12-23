@@ -1,6 +1,6 @@
 {
   "name": "@bm-pdf-view/engine-runtime",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "private": true,
   "description": "Loads the PDF runtime of the EmbedPDF engine: PDFium as WebAssembly, in browsers, workers and Node.",
   "type": "module",

@@ -1,6 +1,6 @@
 {
   "name": "@bm-pdf-view/engine-runtime-wasm32",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "private": true,
   "description": "The EmbedPDF engine's PDF runtime as WebAssembly (prebuilt PDFium + Emscripten glue), for browsers and Node.",
   "license": "Apache-2.0",

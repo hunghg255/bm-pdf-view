@@ -1,6 +1,6 @@
 {
   "name": "@bm-pdf-view/plugin-i18n",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "private": true,
   "description": "Translations for EmbedPDF: your viewer's UI in the user's language.",
   "type": "module",
