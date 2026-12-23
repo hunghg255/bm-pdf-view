@@ -310,7 +310,7 @@ function createWasmFunctions(module: EmscriptenModule): PdfFunctions {
   const signatures: Readonly<Record<string, PdfFunctionSignature>> = pdfFunctionSignatures;
   for (const [name, signature] of Object.entries(signatures)) {
     if (typeof module[`_${name}`] !== 'function') {
-      // The wasm exports only what the engine calls (native/pdfium/bm/exported-functions.txt).
+      // A wasm linked with fewer exports than native/pdfium/bm/exported-functions.txt.
       out[name] = () => {
         throw new Error(`${name} is not in this build of the PDFium runtime`);
       };

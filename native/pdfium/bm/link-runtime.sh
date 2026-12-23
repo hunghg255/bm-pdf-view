@@ -14,8 +14,6 @@
 #   BM_LINK_FLAGS   link flags replacing the defaults below (the chosen ones;
 #                   see bm/README.md). BM_LINK_FLAGS="baseline" uses the flags
 #                   of the shipped 3.6.0 runtime.
-#   BM_EXPORTS      "used" (default): exported-functions.txt; "all": every
-#                   function of the 3.6.0 runtime (exported-functions.upstream.txt).
 #   EMSDK_DIR       emsdk (default: out/emsdk).
 set -euo pipefail
 
@@ -39,13 +37,7 @@ LIBS=("$LIB_DIR/libembedpdf.a")
 [[ -f "$LIB_DIR/libbm_prebuilt_pathops.a" ]] && LIBS+=("$LIB_DIR/libbm_prebuilt_pathops.a")
 
 RUNTIME_METHODS="wasmExports,UTF16ToString,UTF8ToString,addFunction,ccall,cwrap,getValue,removeFunction,setValue,stringToUTF16,stringToUTF8"
-# Each export keeps all the code behind it, so the runtime exports only what the
-# packages, their tests and tools call (scripts/check-pdfium-exports.mjs checks it).
-case "${BM_EXPORTS:-used}" in
-  used) EXPORTED_FUNCTIONS="$(cat "$SRC/bm/exported-functions.txt")" ;;
-  all) EXPORTED_FUNCTIONS="$(cat "$SRC/bm/exported-functions.upstream.txt")" ;;
-  *) echo "BM_EXPORTS is 'used' or 'all'" >&2; exit 1 ;;
-esac
+EXPORTED_FUNCTIONS="$(cat "$SRC/bm/exported-functions.txt")"
 
 mkdir -p "$OUT_DIR"
 TMP_DIR="$(mktemp -d)"

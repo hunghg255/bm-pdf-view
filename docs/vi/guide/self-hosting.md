@@ -4,7 +4,7 @@ Ngoài JavaScript của bạn, engine có ba tệp:
 
 | Tệp | Kích thước | Là gì |
 | :-- | :-- | :-- |
-| `embedpdf.wasm` | ~7,9 MB (3,2 MB gzip) | PDFium biên dịch sang WebAssembly |
+| `embedpdf.wasm` | ~8,4 MB (3,4 MB gzip) | PDFium biên dịch sang WebAssembly |
 | `embedpdf-worker.js` | nhỏ | Web Worker của engine |
 | `encoder-worker.js` | nhỏ | Nhóm worker mã hoá ảnh (ảnh thu nhỏ, xuất ảnh) |
 
@@ -40,7 +40,7 @@ export function App() {
 
 ## Cache và nén {#caching}
 
-`embedpdf.wasm` chiếm phần lớn dung lượng tải ở lần truy cập đầu (7,9 MB thô, 3,2 MB gzip, 2,5 MB brotli), nên cách bạn phục vụ nó quyết định thời gian khởi động nguội nhiều hơn mọi thứ khác:
+`embedpdf.wasm` chiếm phần lớn dung lượng tải ở lần truy cập đầu (8,4 MB thô, 3,4 MB gzip, 2,5 MB brotli), nên cách bạn phục vụ nó quyết định thời gian khởi động nguội nhiều hơn mọi thứ khác:
 
 - **`Content-Type: application/wasm`.** Engine biên dịch wasm trong lúc tải (biên dịch streaming); với kiểu khác nó phải chờ tải xong cả tệp.
 - **Nén.** Phục vụ dạng nén brotli (hoặc gzip); nén sẵn lúc build nếu máy chủ hỗ trợ.

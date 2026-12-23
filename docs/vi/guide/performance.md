@@ -83,7 +83,7 @@ const engine = localEngine({ renderWorkers: 1 }); // one worker: least memory
 
 **Tìm kiếm khi cần.** Tìm kiếm đọc văn bản mọi trang; nó chỉ chạy khi có người tìm, và truy vấn mới huỷ truy vấn cũ.
 
-**Tự host và cache wasm.** `embedpdf.wasm` khoảng 7,9 MB (3,2 MB khi nén gzip); phục vụ nó với header cache dài hạn và nén (nén rất tốt). Xem [Tự host](/vi/guide/self-hosting#caching).
+**Tự host và cache wasm.** `embedpdf.wasm` khoảng 8,4 MB (3,4 MB khi nén gzip); phục vụ nó với header cache dài hạn và nén (nén rất tốt). Xem [Tự host](/vi/guide/self-hosting#caching).
 
 ## Đo đạc
 

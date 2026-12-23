@@ -1,7 +1,6 @@
 // Apps that print call PDFium directly: they read every character with its font, hide the text to
 // draw it themselves, and take the images (barcodes) out of the page and its forms. Nothing else
-// in this repository calls these functions; this test keeps them exported
-// (native/pdfium/bm/exported-functions.txt).
+// in this repository calls these functions, which 0.6.0 lacked.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 

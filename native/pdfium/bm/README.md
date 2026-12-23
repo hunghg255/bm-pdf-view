@@ -41,17 +41,11 @@ bm/link-runtime.sh out/bm/opt/obj out/bm/stage-final
 ```
 
 The four files in the output dir drop into
-`packages/engine/runtime/npm/wasm32/lib/` as they are: same names, same
-`createPdfRuntimeWasm` factory.
-
-The runtime exports only the functions the packages, their tests and tools call:
-`exported-functions.txt`, 649 of the 1073 of 3.6.0 (`exported-functions.upstream.txt`,
-in the same order). An export keeps all the code behind it, so the other 424 cost
-0.5 MB. Apps may call PDFium directly too (`bm-pdf-view/engine-runtime`): what they need
-is kept by a test that calls it, as `packages/engine/runtime/test/page-objects.test.mjs`
-does for printing (19 functions that 0.6.0 lacked; 2.7 KB). To call another function, add it to `exported-functions.txt` and link again;
-`pnpm check:pdfium-exports` fails when the code names one the wasm lacks.
-See [Fewer exports](#fewer-exports).
+`packages/engine/runtime/npm/wasm32/lib/` as they are: same names, same exports
+(`exported-functions.txt` is the 3.6.0 list, in the same order), same
+`createPdfRuntimeWasm` factory. Keep every export: apps call PDFium directly through
+`bm-pdf-view/engine-runtime` (see [Fewer exports](#fewer-exports-not-used)), and
+`pnpm check:pdfium-exports` fails when one is missing.
 
 The knobs (environment variables) are listed at the top of each script.
 
@@ -63,14 +57,13 @@ The knobs (environment variables) are listed at the top of each script.
 - `link-runtime.sh`
   - `BM_LINK_FLAGS`: default `-O3 -sASSERTIONS=0 -mbulk-memory -mnontrapping-fptoint`;
     the value `baseline` uses the 3.6.0 flags.
-  - `BM_EXPORTS`: `used` (default) or `all`, the 3.6.0 list.
 
 Reproducing the shipped 3.6.0 runtime (checked here, all four files byte-identical
 to `@embedpdf/engine-runtime-wasm32@3.6.0`):
 
 ```sh
 BM_CFLAGS="" BM_PATCH_DEPS=0 BM_PATCH_SRC=0 BM_JPEG_REDUCED=0 BM_JPX_EDGE=0 BM_STREAM_VIEWS=0 bm/build-lib.sh release
-BM_EXPORTS=all BM_LINK_FLAGS=baseline bm/link-runtime.sh out/bm/release/obj out/bm/stage-release
+BM_LINK_FLAGS=baseline bm/link-runtime.sh out/bm/release/obj out/bm/stage-release
 ```
 
 Benchmarks and pixel checks (run from `bm-pdf-view/`):
@@ -540,29 +533,27 @@ needs the worker/tile cache above the runtime. The final runtime renders a
 - as a thumbnail in about 27 ms (base 78 ms)
 - at 1x in about 31 ms (base 91 ms)
 
-## Fewer exports
+## Fewer exports: not used
 
-Measured on 2026-12-22, same objects, only the link differs:
+0.6.0 exported only the 630 functions this repository calls. Apps that call PDFium directly
+through `bm-pdf-view/engine-runtime` lost the other 443, so 0.6.1 exports all of them again.
+Do not cut the list by what this repository uses. What it saved, same objects, only the link
+differs (2026-12-22):
 
-| link | wasm | gzip -9 | brotli 11 | glue (node) |
-|---|--:|--:|--:|--:|
-| all 1073 exports (0.5.0's list) | 8.44 MB | 3.43 MB | 2.59 MB | 264 KB |
-| the 630 used (0.6.0) | 7.94 MB | 3.25 MB | 2.46 MB | 189 KB |
-| 649, with those an app prints with (shipped) | 7.94 MB | 3.25 MB | 2.46 MB | 191 KB |
-| the 630, linked with `-Oz` | 7.81 MB | 3.22 MB | 2.45 MB | 188 KB |
+| link | wasm | gzip -9 | brotli 11 | glue (node) | start-up (Node) |
+|---|--:|--:|--:|--:|--:|
+| all 1073 exports (shipped) | 8.44 MB | 3.43 MB | 2.59 MB | 264 KB | 47 ms |
+| the 630 used here (0.6.0) | 7.94 MB | 3.25 MB | 2.46 MB | 189 KB | 38 ms |
+| the 630, linked with `-Oz` | 7.81 MB | 3.22 MB | 2.45 MB | 188 KB | - |
 
-The runtime starts in 38 ms instead of 47 (Node, median of 6 rounds, both orders); render,
-text and open times are the same within noise. Every output is byte for byte that of 0.5.0
-(`scripts/golden`: 773 documents in Node, 15 in Chromium).
+Render, text and open times were the same within noise, and so was every output.
 
-Tried and not used:
+Also tried:
 
-- **`-Os`/`-Oz` at link:** nothing to gain once compressed, and it trades speed.
 - **[wasmshake](https://www.npmjs.com/package/wasmshake) 0.10.0, static passes** (zero
-  trimming, identical code folding, its optimizer, function reordering): on the shipped
-  wasm 7.94 -> 7.93 MB, brotli 2.463 -> 2.452 MB at best. On the wasm with all 1073 exports,
-  given the 630 to keep, 8.44 -> 8.21 MB, brotli 2.52 MB: linking again from the objects
-  drops more (7.94, 2.46).
+  trimming, identical code folding, function reordering), keeping every export:
+  8.44 -> 8.44 MB, brotli 2.59 -> 2.57 MB. Given the 630 to keep, 8.21 MB, brotli 2.52 MB:
+  linking again from the objects drops more.
 - **wasmshake's profile mode** (also `wasm-split`): removes every function that a trial
   run did not call. A PDF that needs one of them would then trap, so it is not an option
   for documents nobody has seen.

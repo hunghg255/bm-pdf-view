@@ -33,7 +33,7 @@ jobs:
       - name: Plugin boundaries
         run: pnpm check:plugin-boundaries
 
-      - name: PDFium functions the code calls are in the wasm
+      - name: The runtime exports every PDFium function
         run: pnpm check:pdfium-exports
 
       - name: bm-pdf-view entries are up to date

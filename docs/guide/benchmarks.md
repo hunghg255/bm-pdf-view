@@ -134,10 +134,10 @@ UPSTREAM_ROOT=/path/to/embedpdf pnpm bench -- --runs 3
 
 | App | Entry chunk | All emitted JavaScript |
 | :-- | :-- | :-- |
-| Engine only (`localEngine`) | 146 / 38 / 34 | 3522 / 1241 / 1078 |
-| Minimal viewer (engine, core, render, stage) | 283 / 85 / 74 | 3656 / 1286 / 1117 |
-| Viewer with search, selection, annotations and forms | 771 / 238 / 200 | 4121 / 1433 / 1237 |
-| Every entry point (`import *` of all of them) | 9061 / 4498 / 3974 | 13551 / 6407 / 5668 |
+| Engine only (`localEngine`) | 146 / 38 / 34 | 3625 / 1258 / 1090 |
+| Minimal viewer (engine, core, render, stage) | 283 / 85 / 74 | 3759 / 1303 / 1129 |
+| Viewer with search, selection, annotations and forms | 771 / 238 / 200 | 4224 / 1450 / 1250 |
+| Every entry point (`import *` of all of them) | 9408 / 4698 / 4164 | 13967 / 6618 / 5867 |
 
 The package is tree-shakeable (`sideEffects: false`): an app pays only for what it imports. "All emitted JavaScript" includes chunks that load only on demand.
 
@@ -145,11 +145,11 @@ What the browser downloads to show page 1 (engine-only app, an 8-page PDF):
 
 | Download | Raw / gzip / brotli (KB) |
 | :-- | :-- |
-| `embedpdf.wasm` | 7754 / 3170 / 2388 |
-| `embedpdf-worker.js` | 840 / 234 / 192 |
+| `embedpdf.wasm` | 8244 / 3352 / 2511 |
+| `embedpdf-worker.js` | 875 / 240 / 196 |
 | App entry chunk | 146 / 38 / 34 |
-| Small chunks | 5 / 3 / 1 |
-| **Total** | **8745 / 3445 / 2615** |
+| Small chunks | 4 / 2 / 2 |
+| **Total** | **9269 / 3632 / 2743** |
 
 The Hebrew and Arabic fallback fonts (415 / 210 / 186 KB) are no longer downloaded unless you turn them on with `localEngine({ defaultFallbackFonts: true })`; 0.3.0 and earlier loaded them at every boot. The dist also holds two more copies of the worker code (`embedpdf-worker.source`, `inline-transport`), the fallbacks for a worker on another origin and for a browser context without `Worker`; they are never downloaded otherwise. Serve `embedpdf.wasm` compressed (brotli: 2.5 MB) with long-lived cache headers.
 

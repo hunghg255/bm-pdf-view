@@ -83,7 +83,7 @@ const engine = localEngine({ renderWorkers: 1 }); // one worker: least memory
 
 **Search on demand.** Search reads the text of every page; it runs only when someone searches, and a new query cancels the old one.
 
-**Self-host and cache the wasm.** `embedpdf.wasm` is about 7.9 MB (3.2 MB gzipped); serve it with long-lived cache headers and compression (it compresses well). See [Self-hosting](/guide/self-hosting#caching).
+**Self-host and cache the wasm.** `embedpdf.wasm` is about 8.4 MB (3.4 MB gzipped); serve it with long-lived cache headers and compression (it compresses well). See [Self-hosting](/guide/self-hosting#caching).
 
 ## Measuring
 
