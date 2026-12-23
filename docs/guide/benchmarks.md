@@ -134,10 +134,10 @@ UPSTREAM_ROOT=/path/to/embedpdf pnpm bench -- --runs 3
 
 | App | Entry chunk | All emitted JavaScript |
 | :-- | :-- | :-- |
-| Engine only (`localEngine`) | 159 / 38 / 34 | 3629 / 1255 / 1088 |
-| Minimal viewer (engine, core, render, stage) | 298 / 85 / 75 | 3759 / 1298 / 1125 |
-| Viewer with search, selection, annotations and forms | 763 / 237 / 198 | 4202 / 1443 / 1243 |
-| Every entry point (`import *` of all of them) | 10050 / 4875 / 4195 | 20078 / 10423 / 9457 |
+| Engine only (`localEngine`) | 146 / 38 / 34 | 3522 / 1241 / 1078 |
+| Minimal viewer (engine, core, render, stage) | 283 / 85 / 74 | 3656 / 1286 / 1117 |
+| Viewer with search, selection, annotations and forms | 771 / 238 / 200 | 4121 / 1433 / 1237 |
+| Every entry point (`import *` of all of them) | 9061 / 4498 / 3974 | 13551 / 6407 / 5668 |
 
 The package is tree-shakeable (`sideEffects: false`): an app pays only for what it imports. "All emitted JavaScript" includes chunks that load only on demand.
 
@@ -145,11 +145,11 @@ What the browser downloads to show page 1 (engine-only app, an 8-page PDF):
 
 | Download | Raw / gzip / brotli (KB) |
 | :-- | :-- |
-| `embedpdf.wasm` | 8244 / 3352 / 2513 |
-| `embedpdf-worker.js` | 870 / 238 / 195 |
-| App entry chunk | 159 / 38 / 34 |
-| Small chunks | 11 / 4 / 4 |
-| **Total** | **9283 / 3633 / 2745** |
+| `embedpdf.wasm` | 7754 / 3170 / 2388 |
+| `embedpdf-worker.js` | 840 / 234 / 192 |
+| App entry chunk | 146 / 38 / 34 |
+| Small chunks | 5 / 3 / 1 |
+| **Total** | **8745 / 3445 / 2615** |
 
 The Hebrew and Arabic fallback fonts (415 / 210 / 186 KB) are no longer downloaded unless you turn them on with `localEngine({ defaultFallbackFonts: true })`; 0.3.0 and earlier loaded them at every boot. The dist also holds two more copies of the worker code (`embedpdf-worker.source`, `inline-transport`), the fallbacks for a worker on another origin and for a browser context without `Worker`; they are never downloaded otherwise. Serve `embedpdf.wasm` compressed (brotli: 2.5 MB) with long-lived cache headers.
 

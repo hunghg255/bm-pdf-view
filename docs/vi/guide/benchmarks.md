@@ -134,10 +134,10 @@ UPSTREAM_ROOT=/path/to/embedpdf pnpm bench -- --runs 3
 
 | Ứng dụng | Chunk đầu vào | Toàn bộ JavaScript xuất ra |
 | :-- | :-- | :-- |
-| Chỉ engine (`localEngine`) | 159 / 38 / 34 | 3629 / 1255 / 1088 |
-| Trình xem tối thiểu (engine, core, render, stage) | 298 / 85 / 75 | 3759 / 1298 / 1125 |
-| Trình xem có tìm kiếm, chọn chữ, chú thích và biểu mẫu | 763 / 237 / 198 | 4202 / 1443 / 1243 |
-| Mọi điểm vào (`import *` tất cả) | 10050 / 4875 / 4195 | 20078 / 10423 / 9457 |
+| Chỉ engine (`localEngine`) | 146 / 38 / 34 | 3522 / 1241 / 1078 |
+| Trình xem tối thiểu (engine, core, render, stage) | 283 / 85 / 74 | 3656 / 1286 / 1117 |
+| Trình xem có tìm kiếm, chọn chữ, chú thích và biểu mẫu | 771 / 238 / 200 | 4121 / 1433 / 1237 |
+| Mọi điểm vào (`import *` tất cả) | 9061 / 4498 / 3974 | 13551 / 6407 / 5668 |
 
 Gói hỗ trợ tree-shaking (`sideEffects: false`): ứng dụng chỉ trả cho những gì nó import. "Toàn bộ JavaScript xuất ra" gồm cả các chunk chỉ tải khi cần.
 
@@ -145,11 +145,11 @@ Những gì trình duyệt tải về để hiện trang 1 (ứng dụng chỉ e
 
 | Tệp tải về | Gốc / gzip / brotli (KB) |
 | :-- | :-- |
-| `embedpdf.wasm` | 8244 / 3352 / 2513 |
-| `embedpdf-worker.js` | 870 / 238 / 195 |
-| Chunk đầu vào của ứng dụng | 159 / 38 / 34 |
-| Các chunk nhỏ | 11 / 4 / 4 |
-| **Tổng** | **9283 / 3633 / 2745** |
+| `embedpdf.wasm` | 7754 / 3170 / 2388 |
+| `embedpdf-worker.js` | 840 / 234 / 192 |
+| Chunk đầu vào của ứng dụng | 146 / 38 / 34 |
+| Các chunk nhỏ | 5 / 3 / 1 |
+| **Tổng** | **8745 / 3445 / 2615** |
 
 Phông dự phòng Do Thái và Ả Rập (415 / 210 / 186 KB) không còn được tải trừ khi bạn bật bằng `localEngine({ defaultFallbackFonts: true })`; bản 0.3.0 trở về trước tải chúng mỗi lần khởi động. Thư mục build còn chứa thêm hai bản mã worker (`embedpdf-worker.source`, `inline-transport`), là đường dự phòng cho worker ở origin khác và cho môi trường không có `Worker`; ngoài các trường hợp đó chúng không bao giờ được tải. Phục vụ `embedpdf.wasm` có nén (brotli: 2,5 MB) và header cache dài hạn.
 
